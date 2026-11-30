@@ -1,6 +1,6 @@
 [project]
 name = "ha-tempo"
-version = "0.2.0"
+version = "0.3.0"
 description = "Intégration Home Assistant : prévision des couleurs Tempo (RTE)"
 readme = "README.md"
 requires-python = ">=3.13"

@@ -7,6 +7,12 @@ respecte le [versionnage sémantique](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+## [0.3.0] — 2026-11-30
+
+### Ajouté
+
+- `CHANGELOG.md`.
+
 ### Modifié
 
 - Seuil blanc : application des coefficients RTE 2026-2027 (`tableauseuils_tempoblanc_2627.xlsx`).
@@ -51,5 +57,6 @@ Première version publiée.
 - **README** : carte Lovelace d'exemple et logo et icône au format home-assistant/brands (`brand/`).
 - **Documentation** de l'algorithme et des hypothèses d'implémentation dans `docs/algo.md`.
 
-[Non publié]: https://github.com/gdubun/tempo_forecast/compare/v0.2.0...HEAD
+[Non publié]: https://github.com/gdubun/tempo_forecast/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/gdubun/tempo_forecast/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/gdubun/tempo_forecast/releases/tag/v0.2.0
