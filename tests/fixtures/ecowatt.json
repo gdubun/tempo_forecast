@@ -1,0 +1,6 @@
+{
+  "signals": [
+    {"GenerationFichier": "2026-12-01T06:00:00+01:00", "jour": "2026-12-01T00:00:00+01:00", "dvalue": 1, "message": "", "values": [{"pas": 0, "hvalue": 1}]},
+    {"GenerationFichier": "2026-12-01T06:00:00+01:00", "jour": "2026-12-02T00:00:00+01:00", "dvalue": 2, "message": "", "values": [{"pas": 0, "hvalue": 2}]}
+  ]
+}
