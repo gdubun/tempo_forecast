@@ -11,3 +11,4 @@ htmlcov/
 secrets.yaml
 .idea/
 .vscode/
+dumps/

@@ -192,6 +192,8 @@ class RteClient:
         self._token_expiry = 0.0
         self._token_lock = asyncio.Lock()
         self._ecowatt_cache: tuple[float, dict[dt.date, int]] | None = None
+        # Réponses brutes par URL, renseignées seulement si activé (diagnostic / fixtures).
+        self.raw_responses: dict[str, Any] | None = None
 
     async def async_get_token(self, force: bool = False) -> str:
         """Obtient un jeton d'accès, réutilisé jusqu'à son expiration."""
@@ -236,7 +238,10 @@ class RteClient:
                     if resp.status >= 400:
                         body = await resp.text()
                         raise RteApiError(f"{url} → HTTP {resp.status} : {body[:200]}")
-                    return await resp.json()
+                    data = await resp.json()
+                    if self.raw_responses is not None:
+                        self.raw_responses[url] = data
+                    return data
             except (aiohttp.ClientError, TimeoutError) as err:
                 raise RteApiError(f"Erreur réseau sur {url} : {err}") from err
         raise RteAuthError(f"Accès refusé à {url}")
