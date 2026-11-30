@@ -25,3 +25,63 @@ RTE_CONSUMPTION_SHORT_TERM_URL: Final = f"{RTE_BASE_URL}/open_api/consumption/v1
 RTE_CONSUMPTION_WEEKLY_URL: Final = f"{RTE_BASE_URL}/open_api/consumption/v1/weekly_forecasts"
 RTE_CONSUMPTION_ANNUAL_URL: Final = f"{RTE_BASE_URL}/open_api/consumption/v1/annual_forecasts"
 RTE_GENERATION_FORECAST_URL: Final = f"{RTE_BASE_URL}/open_api/generation_forecast/v3/forecasts"
+RTE_TEMPO_CALENDAR_URL: Final = (
+    f"{RTE_BASE_URL}/open_api/tempo_like_supply_contract/v1/tempo_like_calendars"
+)
+RTE_ECOWATT_URL: Final = f"{RTE_BASE_URL}/open_api/ecowatt/v5/signals"
+
+# --- Algorithme blanc (historique 2014, docs/algo.md §4) -------------------
+WHITE_CN_MEAN_MW: Final = 46050.0
+WHITE_CN_STD_MW: Final = 2160.0
+WHITE_SEUIL_A: Final = 4.00
+WHITE_SEUIL_B_PER_DAY: Final = 0.015
+WHITE_SEUIL_C_PER_STOCK: Final = 0.026
+
+# Journée tarifaire Tempo : 6h -> 6h (heure de Paris) pour la moyenne de CN.
+TEMPO_DAY_START_HOUR: Final = 6
+TIMEZONE: Final = "Europe/Paris"
+
+# --- Algorithme rouge / PP (docs/algo.md §3) -------------------------------
+# Tunnel mensuel cumulé en fin de mois : (min, courbe guide, max).
+RED_TUNNEL: Final[dict[int, tuple[int, int, int]]] = {
+    11: (0, 1, 3),
+    12: (6, 6, 6),
+    1: (13, 16, 19),
+    2: (20, 21, 22),
+    3: (22, 22, 22),
+}
+
+# Seuils heuristiques sur la pointe de conso résiduelle (MW), par mois.
+# ⚠️ Non publiés par RTE : valeurs de départ À CALIBRER (options de l'intégration).
+DEFAULT_RED_BASE_THRESHOLD_MW: Final[dict[int, float]] = {
+    11: 72000.0,
+    12: 72000.0,
+    1: 72000.0,
+    2: 70000.0,
+    3: 68000.0,
+}
+# Ressort de la courbe guide : seuil × (1 + λ1·écart + λ2·signe(écart)·écart²).
+# ⚠️ Non publiés par RTE : valeurs de départ À CALIBRER.
+DEFAULT_RED_LAMBDA1: Final = 0.01
+DEFAULT_RED_LAMBDA2: Final = 0.002
+# Marge multiplicative appliquée au seuil pour une décision à J-2 ou au-delà.
+DEFAULT_RED_J2_MARGIN: Final = 0.002
+# EcoWatt : niveau (1 vert, 2 orange, 3 rouge) à partir duquel un PP est imposé.
+ECOWATT_RED_LEVEL: Final = 2
+
+# --- Incertitude de prévision (écart-type relatif par horizon, en jours) ---
+# J-2 ≈ 2,8 % (docs/algo.md §3.2) ; autres horizons extrapolés.
+FORECAST_RELATIVE_SIGMA: Final[dict[int, float]] = {
+    1: 0.020,
+    2: 0.028,
+    3: 0.035,
+    4: 0.045,
+    5: 0.055,
+    6: 0.065,
+}
+
+# Options
+CONF_RED_BASE_THRESHOLD: Final = "red_base_threshold_mw"
+CONF_RED_LAMBDA1: Final = "red_lambda1"
+CONF_RED_LAMBDA2: Final = "red_lambda2"
+CONF_MAX_CONSECUTIVE_RED: Final = "max_consecutive_red"

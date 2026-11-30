@@ -1,0 +1,125 @@
+"""Tests des canaux blanc et rouge."""
+
+import datetime as dt
+
+import pytest
+
+from custom_components.tempo_forecast.red_channel import (
+    RedParams,
+    clearing_required,
+    guide_curve,
+    is_red_eligible,
+    month_ceiling_reached,
+    red_threshold_mw,
+    tunnel_at_month_end,
+)
+from custom_components.tempo_forecast.white_channel import (
+    normalize_net_consumption,
+    white_red_threshold,
+    white_threshold_mw,
+)
+
+D = dt.date
+
+
+# --- Blanc -----------------------------------------------------------------
+
+
+def test_white_normalization():
+    assert normalize_net_consumption(46050) == 0
+    assert normalize_net_consumption(48210) == pytest.approx(1.0)
+
+
+def test_white_threshold():
+    assert white_red_threshold(100, 60) == pytest.approx(0.94)
+    assert white_threshold_mw(100, 60) == pytest.approx(46050 + 2160 * 0.94)
+
+
+def test_white_threshold_decreases_with_time_and_stock():
+    assert white_red_threshold(101, 60) < white_red_threshold(100, 60)
+    assert white_red_threshold(100, 59) > white_red_threshold(100, 60)
+
+
+# --- Rouge : tunnel --------------------------------------------------------
+
+
+def test_tunnel_bounds():
+    assert tunnel_at_month_end(D(2026, 10, 15)) == (0, 0, 0)
+    assert tunnel_at_month_end(D(2026, 12, 15)) == (6, 6, 6)
+    assert tunnel_at_month_end(D(2027, 5, 15)) == (22, 22, 22)
+
+
+@pytest.mark.parametrize(
+    ("day", "expected"),
+    [
+        (D(2026, 11, 2), 0.0),
+        (D(2026, 12, 1), 1.0),
+        (D(2026, 12, 31), 6.0),
+        (D(2027, 1, 4), 6.0),
+        (D(2027, 4, 1), 22.0),
+    ],
+)
+def test_guide_curve(day, expected):
+    assert guide_curve(day) == pytest.approx(expected)
+
+
+def test_guide_curve_is_monotonic_over_season():
+    day, prev = D(2026, 11, 1), -1.0
+    while day <= D(2027, 3, 31):
+        value = guide_curve(day)
+        assert value >= prev
+        prev = value
+        day += dt.timedelta(days=1)
+
+
+def test_ceiling():
+    assert month_ceiling_reached(D(2026, 11, 20), 3)
+    assert not month_ceiling_reached(D(2026, 11, 20), 2)
+    assert month_ceiling_reached(D(2026, 12, 10), 6)
+
+
+@pytest.mark.parametrize(
+    ("day", "drawn", "required"),
+    [
+        (D(2026, 12, 30), 5, True),
+        (D(2026, 12, 30), 6, False),
+        (D(2026, 12, 29), 4, True),
+        (D(2026, 12, 28), 4, False),
+        (D(2026, 12, 31), 5, False),  # 31/12 jamais éligible
+        (D(2026, 11, 30), 0, False),  # minimum novembre = 0
+    ],
+)
+def test_clearing(day, drawn, required):
+    assert clearing_required(day, drawn) is required
+
+
+def test_red_eligibility():
+    assert is_red_eligible(D(2026, 12, 1), 1)
+    assert not is_red_eligible(D(2026, 12, 1), 6)  # plafond de décembre
+    assert not is_red_eligible(D(2027, 3, 1), 22)  # stock épuisé
+    assert not is_red_eligible(D(2026, 12, 5), 1)  # samedi
+    params = RedParams(max_consecutive=5)
+    assert not is_red_eligible(D(2027, 1, 11), 8, consecutive_reds_before=5, params=params)
+    assert is_red_eligible(D(2027, 1, 11), 8, consecutive_reds_before=5)
+
+
+# --- Rouge : seuil ---------------------------------------------------------
+
+
+def test_red_threshold_on_guide():
+    assert red_threshold_mw(D(2027, 1, 4), 6) == pytest.approx(72000)
+
+
+def test_red_threshold_spring():
+    ahead = red_threshold_mw(D(2027, 1, 4), 9)
+    behind = red_threshold_mw(D(2027, 1, 4), 3)
+    assert ahead == pytest.approx(72000 * (1 + 0.03 + 0.018))
+    assert behind == pytest.approx(72000 * (1 - 0.03 - 0.018))
+
+
+def test_red_threshold_j2_margin():
+    assert red_threshold_mw(D(2027, 1, 4), 6, horizon=2) == pytest.approx(72000 * 1.002)
+
+
+def test_red_threshold_out_of_season():
+    assert red_threshold_mw(D(2026, 10, 5), 0) == float("inf")
