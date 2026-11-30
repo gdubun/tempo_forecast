@@ -158,3 +158,27 @@ def test_consecutive_limit_option():
         params,
     )
     assert colors(result) == [R, W]
+
+
+def test_reliability():
+    from custom_components.tempo_forecast.forecast import Reliability
+
+    stock = TempoStock(red=16, white=30, blue=150)
+    inputs = [
+        DayInputs(D(2027, 1, 11), 1, LOW_PEAK, LOW_CN),
+        DayInputs(D(2027, 1, 12), 2, LOW_PEAK, LOW_CN, renewable_estimated=True),
+        DayInputs(
+            D(2027, 1, 13), 3, LOW_PEAK, LOW_CN,
+            renewable_estimated=True, consumption_from_weekly=True,
+        ),
+        DayInputs(D(2027, 1, 14), 4),
+        DayInputs(D(2027, 1, 15), 5, LOW_PEAK, LOW_CN, official_color=B),
+    ]  # fmt: skip
+    result = compute_forecast(inputs, stock)
+    assert [fc.reliability for fc in result] == [
+        Reliability.HIGH,
+        Reliability.MEDIUM,
+        Reliability.LOW,
+        Reliability.NONE,
+        Reliability.CERTAIN,
+    ]

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import datetime as dt
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterator, Mapping, Set
 
 from .api import PARIS, Series
 from .calendar_rules import (
@@ -86,11 +86,15 @@ def build_day_inputs(
     renewable: Mapping[dt.datetime, float],
     ecowatt: Mapping[dt.date, int] | None = None,
     official: Mapping[dt.date, TempoColor] | None = None,
+    short_term_hours: Set[dt.datetime] | None = None,
 ) -> list[DayInputs]:
     """Construit les entrées J+1..J+horizon.
 
     - pointe de conso résiduelle : max horaire sur le jour civil (0h→24h) ;
     - conso nette : moyenne horaire sur la journée tarifaire (6h→6h le lendemain).
+
+    ``short_term_hours`` : heures couvertes par la prévision court terme ; les autres
+    viennent de l'hebdomadaire (moins précise) et sont signalées.
     """
     ecowatt = ecowatt or {}
     official = official or {}
@@ -107,6 +111,10 @@ def build_day_inputs(
             renewable,
             fallback,
         )
+        from_weekly = short_term_hours is not None and any(
+            ts in consumption and ts not in short_term_hours
+            for ts in _hours(_local(day), _local(next_day, TEMPO_DAY_START_HOUR))
+        )
         inputs.append(
             DayInputs(
                 day=day,
@@ -116,6 +124,7 @@ def build_day_inputs(
                 ecowatt_level=ecowatt.get(day),
                 official_color=official.get(day),
                 renewable_estimated=bool((peak and peak[1]) or (net and net[1])),
+                consumption_from_weekly=from_weekly,
             )
         )
     return inputs

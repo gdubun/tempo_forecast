@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import datetime as dt
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
@@ -19,6 +20,8 @@ from .coordinator import TempoData, TempoForecastCoordinator
 from .forecast import DayForecast, Method
 
 COLOR_OPTIONS = [c.value for c in TempoColor]
+ECOWATT_STATES = {1: "vert", 2: "orange", 3: "rouge"}
+ECOWATT_OPTIONS = list(ECOWATT_STATES.values())
 
 
 async def async_setup_entry(
@@ -33,6 +36,7 @@ async def async_setup_entry(
     ]
     entities += [TempoOfficialSensor(coordinator, offset) for offset in (0, 1)]
     entities += [TempoStockSensor(coordinator, desc) for desc in STOCK_SENSORS]
+    entities += [TempoNextRedSensor(coordinator), TempoEcoWattSensor(coordinator)]
     async_add_entities(entities)
 
 
@@ -96,7 +100,9 @@ class TempoForecastSensor(TempoEntity, SensorEntity):
             "white_threshold_mw": _round(fc.white_threshold_mw, 0),
             "cn_norm": _round(fc.cn_norm, 3),
             "seuil_br": _round(fc.seuil_br, 3),
+            "reliability": fc.reliability.value,
             "renewable_estimated": fc.renewable_estimated,
+            "consumption_from_weekly": fc.consumption_from_weekly,
             "red_remaining_after": fc.red_remaining,
             "white_remaining_after": fc.white_remaining,
             "ecowatt": self.coordinator.data.ecowatt.get(fc.day),
@@ -151,6 +157,67 @@ class TempoStockSensor(TempoEntity, SensorEntity):
     @property
     def native_value(self) -> int:
         return self._desc.value(self.coordinator.data)
+
+
+class TempoNextRedSensor(TempoEntity, SensorEntity):
+    """Date du prochain jour rouge prévu dans l'horizon (inconnu si aucun)."""
+
+    _attr_device_class = SensorDeviceClass.DATE
+    _attr_translation_key = "next_red"
+
+    def __init__(self, coordinator: TempoForecastCoordinator) -> None:
+        super().__init__(coordinator, "next_red")
+
+    @property
+    def _next(self) -> DayForecast | None:
+        return next(
+            (fc for fc in self.coordinator.data.forecasts if fc.color is TempoColor.RED), None
+        )
+
+    @property
+    def native_value(self) -> dt.date | None:
+        fc = self._next
+        return fc.day if fc else None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        fc = self._next
+        probabilities = {
+            f.day.isoformat(): _round((f.probabilities or {}).get(TempoColor.RED), 3)
+            for f in self.coordinator.data.forecasts
+        }
+        if fc is None:
+            return {"red_probabilities": probabilities}
+        return {
+            "days_until": fc.horizon,
+            "p_rouge": _round((fc.probabilities or {}).get(TempoColor.RED), 3),
+            "method": fc.method.value,
+            "reliability": fc.reliability.value,
+            "red_probabilities": probabilities,
+        }
+
+
+class TempoEcoWattSensor(TempoEntity, SensorEntity):
+    """Signal EcoWatt du jour (vert / orange / rouge), J+1..J+3 en attributs."""
+
+    _attr_device_class = SensorDeviceClass.ENUM
+    _attr_options = ECOWATT_OPTIONS
+    _attr_translation_key = "ecowatt"
+
+    def __init__(self, coordinator: TempoForecastCoordinator) -> None:
+        super().__init__(coordinator, "ecowatt")
+
+    @property
+    def native_value(self) -> str | None:
+        data = self.coordinator.data
+        return ECOWATT_STATES.get(data.ecowatt.get(data.today, 0))
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        return {
+            day.isoformat(): ECOWATT_STATES.get(level)
+            for day, level in sorted(self.coordinator.data.ecowatt.items())
+        }
 
 
 def _round(value: float | None, digits: int) -> float | None:

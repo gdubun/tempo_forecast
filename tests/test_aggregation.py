@@ -103,3 +103,12 @@ def test_stock_from_calendar():
     assert (stock.red, stock.white, stock.blue) == (20, 42, 299)
     assert stock.consecutive_reds == 2
     assert stock.red_drawn == 2
+
+
+def test_consumption_from_weekly_flag():
+    short = hourly(TODAY, 3, lambda ts: 70000)  # 30/11 → 02/12
+    weekly = hourly(TODAY, 6, lambda ts: 71000)
+    cons = merge_consumption(short, weekly)
+    inputs = build_day_inputs(TODAY, 3, cons, {}, short_term_hours=short.keys())
+    # J+1 (fenêtre jusqu'au 02/12 6h) : court terme ; J+2 déborde sur le 03/12 → hebdo
+    assert [i.consumption_from_weekly for i in inputs] == [False, True, True]

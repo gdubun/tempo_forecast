@@ -43,8 +43,38 @@ async def test_setup_and_sensors(hass, config_entry, mock_client):
     assert hass.states.get("sensor.tempo_forecast_red_days_remaining").state == "22"
     assert hass.states.get("sensor.tempo_forecast_white_days_remaining").state == "42"
 
+    assert j1.attributes["reliability"] == "high"
+    assert hass.states.get("sensor.tempo_forecast_forecast_d_3").attributes["reliability"] == "low"
+
+    next_red = hass.states.get("sensor.tempo_forecast_next_forecast_red_day")
+    assert next_red.state == "2026-12-01"
+    assert next_red.attributes["days_until"] == 1
+    assert set(next_red.attributes["red_probabilities"]) == {f"2026-12-0{i}" for i in range(1, 7)}
+
+    ecowatt = hass.states.get("sensor.tempo_forecast_ecowatt")
+    assert ecowatt.state == "orange"
+    assert ecowatt.attributes["2026-12-01"] == "vert"
+
     assert await hass.config_entries.async_unload(config_entry.entry_id)
     assert config_entry.state is ConfigEntryState.NOT_LOADED
+
+
+async def test_ecowatt_kept_when_rate_limited(hass, config_entry, mock_client):
+    assert await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+    mock_client.async_get_ecowatt.side_effect = RteApiError("429")
+    await config_entry.runtime_data.async_refresh()
+    await hass.async_block_till_done()
+    assert hass.states.get("sensor.tempo_forecast_ecowatt").state == "orange"
+    assert config_entry.runtime_data.data.warnings
+
+
+async def test_no_red_forecast(hass, config_entry, mock_client):
+    mock_client.async_get_consumption_short_term.return_value = {}
+    mock_client.async_get_consumption_weekly.return_value = {}
+    assert await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+    assert hass.states.get("sensor.tempo_forecast_next_forecast_red_day").state == "unknown"
 
 
 async def test_auth_error_starts_reauth(hass, config_entry, mock_client):

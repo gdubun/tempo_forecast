@@ -83,6 +83,17 @@
       },
       "red_drawn": {
         "name": "Jours rouges (PP) tirés"
+      },
+      "next_red": {
+        "name": "Prochain jour rouge prévu"
+      },
+      "ecowatt": {
+        "name": "EcoWatt",
+        "state": {
+          "vert": "Vert",
+          "orange": "Orange",
+          "rouge": "Rouge"
+        }
       }
     }
   }

@@ -32,6 +32,19 @@ class Method(StrEnum):
     NO_DATA = "no_data"
 
 
+class Reliability(StrEnum):
+    """Fiabilité des données d'entrée."""
+
+    CERTAIN = "certain"  # couleur publiée, imposée (EcoWatt, apurement) ou dimanche
+    HIGH = "high"  # conso court terme + ENR prévue par RTE
+    MEDIUM = "medium"  # une des deux extrapolée / hebdomadaire
+    LOW = "low"  # les deux
+    NONE = "none"  # données manquantes
+
+
+CERTAIN_METHODS = frozenset({Method.OFFICIAL, Method.ECOWATT, Method.CLEARING, Method.SUNDAY})
+
+
 @dataclass(frozen=True, slots=True)
 class TempoStock:
     """Jours restants dans l'année Tempo, avant le premier jour prévu."""
@@ -73,6 +86,7 @@ class DayInputs:
     ecowatt_level: int | None = None  # 1 vert, 2 orange, 3 rouge
     official_color: TempoColor | None = None
     renewable_estimated: bool = False  # ENR extrapolée faute de prévision RTE
+    consumption_from_weekly: bool = False  # conso issue de la prévision hebdomadaire
 
 
 @dataclass(frozen=True, slots=True)
@@ -93,6 +107,17 @@ class DayForecast:
     red_remaining: int | None = None  # après ce jour
     white_remaining: int | None = None  # après ce jour
     renewable_estimated: bool = False
+    consumption_from_weekly: bool = False
+
+    @property
+    def reliability(self) -> Reliability:
+        """Fiabilité des données ayant servi à la prévision."""
+        if self.method in CERTAIN_METHODS:
+            return Reliability.CERTAIN
+        if self.method is Method.NO_DATA:
+            return Reliability.NONE
+        degraded = int(self.renewable_estimated) + int(self.consumption_from_weekly)
+        return (Reliability.HIGH, Reliability.MEDIUM, Reliability.LOW)[degraded]
 
     @property
     def confidence(self) -> float | None:
@@ -131,6 +156,7 @@ def _forecast_day(inp: DayInputs, stock: TempoStock, params: RedParams) -> DayFo
         "peak_residual_mw": inp.peak_residual_mw,
         "net_consumption_mw": inp.net_consumption_mw,
         "renewable_estimated": inp.renewable_estimated,
+        "consumption_from_weekly": inp.consumption_from_weekly,
     }
 
     if inp.official_color is not None:

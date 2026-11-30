@@ -106,12 +106,17 @@ class TempoForecastCoordinator(DataUpdateCoordinator[TempoData]):
                 self._optional(
                     self.client.async_get_consumption_weekly(), "weekly", warnings, empty
                 ),
-                self._optional(self.client.async_get_ecowatt(), "ecowatt", warnings, {}),
+                self._optional(self.client.async_get_ecowatt(), "ecowatt", warnings, None),
             )
         except RteAuthError as err:
             raise ConfigEntryAuthFailed(str(err)) from err
         except RteApiError as err:
             raise UpdateFailed(str(err)) from err
+
+        if ecowatt is None:
+            # EcoWatt est limité à 1 appel / 15 min : on garde la dernière valeur connue.
+            previous = self.data.ecowatt if self.data else {}
+            ecowatt = {d: lvl for d, lvl in previous.items() if d >= today}
 
         stock = stock_from_calendar(calendar, tomorrow)
         inputs = build_day_inputs(
@@ -121,6 +126,7 @@ class TempoForecastCoordinator(DataUpdateCoordinator[TempoData]):
             renewable,
             ecowatt=ecowatt,
             official=calendar,
+            short_term_hours=short_term.keys(),
         )
         forecasts = compute_forecast(
             inputs, stock, red_params_from_options(dict(self.config_entry.options))

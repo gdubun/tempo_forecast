@@ -83,6 +83,17 @@
       },
       "red_drawn": {
         "name": "Red (PP) days drawn"
+      },
+      "next_red": {
+        "name": "Next forecast red day"
+      },
+      "ecowatt": {
+        "name": "EcoWatt",
+        "state": {
+          "vert": "Green",
+          "orange": "Orange",
+          "rouge": "Red"
+        }
       }
     }
   }

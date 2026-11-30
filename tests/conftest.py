@@ -55,7 +55,7 @@ def mock_client():
     client.async_get_consumption_short_term = AsyncMock(return_value=hourly(TODAY, 3, consumption))
     client.async_get_consumption_weekly = AsyncMock(return_value=hourly(TODAY, 8, consumption))
     client.async_get_renewable_forecast = AsyncMock(return_value=hourly(TODAY, 3, lambda ts: 5000))
-    client.async_get_ecowatt = AsyncMock(return_value={})
+    client.async_get_ecowatt = AsyncMock(return_value={TODAY: 2, TODAY + dt.timedelta(days=1): 1})
     with (
         patch("custom_components.tempo_forecast.RteClient", return_value=client),
         patch("custom_components.tempo_forecast.config_flow.RteClient", return_value=client),
