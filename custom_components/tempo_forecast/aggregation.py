@@ -16,8 +16,7 @@ from .forecast import DayInputs, TempoStock
 
 # Nombre minimal d'heures couvertes pour qu'une fenêtre de 24 h soit exploitable.
 MIN_HOURS = 20
-# Heures récentes utilisées pour extrapoler la production ENR manquante.
-RENEWABLE_FALLBACK_HOURS = 24
+# Profil ENR de secours : construit sur le dernier jour publié s'il couvre assez d'heures.
 
 
 def _hours(start: dt.datetime, end: dt.datetime) -> Iterator[dt.datetime]:
@@ -33,12 +32,26 @@ def _local(day: dt.date, hour: int = 0) -> dt.datetime:
     return dt.datetime.combine(day, dt.time(hour), PARIS)
 
 
-def renewable_fallback(renewable: Mapping[dt.datetime, float]) -> float | None:
-    """Moyenne des dernières heures de prévision ENR, utilisée au-delà de leur horizon."""
-    if not renewable:
-        return None
-    last = sorted(renewable)[-RENEWABLE_FALLBACK_HOURS:]
-    return sum(renewable[ts] for ts in last) / len(last)
+def renewable_fallback(renewable: Mapping[dt.datetime, float]) -> dict[int, float] | None:
+    """Profil horaire (heure locale → MW) du dernier jour de prévision ENR disponible.
+
+    RTE ne publie l'éolien et le solaire que pour J (le matin) ou J+1 (après ~16h) :
+    au-delà, on reprend ce profil, ce qui conserve la forme du solaire (nul à la pointe
+    du soir) au lieu d'une moyenne constante.
+    """
+    by_day: dict[dt.date, dict[int, list[float]]] = {}
+    for ts, value in renewable.items():
+        by_day.setdefault(ts.date(), {}).setdefault(ts.hour, []).append(value)
+    for day in sorted(by_day, reverse=True):
+        hours = by_day[day]
+        if len(hours) >= MIN_HOURS:
+            return {h: sum(v) / len(v) for h, v in hours.items()}
+    return None
+
+
+def _fallback_value(profile: Mapping[int, float], ts: dt.datetime) -> float:
+    value = profile.get(ts.hour)
+    return value if value is not None else sum(profile.values()) / len(profile)
 
 
 def _residual(
@@ -46,7 +59,7 @@ def _residual(
     end: dt.datetime,
     consumption: Mapping[dt.datetime, float],
     renewable: Mapping[dt.datetime, float],
-    fallback: float | None,
+    fallback: Mapping[int, float] | None,
 ) -> tuple[list[float], bool] | None:
     """Conso résiduelle horaire sur la fenêtre, et si l'ENR a été extrapolée."""
     values: list[float] = []
@@ -59,7 +72,7 @@ def _residual(
         if ren is None:
             if fallback is None:
                 continue
-            ren, estimated = fallback, True
+            ren, estimated = _fallback_value(fallback, ts), True
         values.append(cons - ren)
     if len(values) < MIN_HOURS:
         return None

@@ -46,6 +46,16 @@ def test_renewable_extrapolated_beyond_forecast():
     assert inputs[3].peak_residual_mw == 65000
 
 
+def test_renewable_fallback_keeps_hourly_shape():
+    # ENR publiée pour J seulement : nulle la nuit, 8 000 MW à 13h
+    cons = hourly(TODAY, 3, lambda ts: 70000)
+    ren = hourly(TODAY, 1, lambda ts: 8000 if ts.hour == 13 else 0)
+    first = build_day_inputs(TODAY, 1, cons, ren)[0]
+    assert first.renewable_estimated
+    assert first.peak_residual_mw == 70000  # la pointe n'est pas réduite par le solaire moyen
+    assert first.net_consumption_mw == 70000 - 8000 / 24
+
+
 def test_missing_consumption_gives_none():
     inputs = build_day_inputs(TODAY, 3, hourly(TODAY, 2, lambda ts: 1.0), {})
     assert inputs[2].peak_residual_mw is None
