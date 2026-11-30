@@ -277,3 +277,13 @@ seuil(j) = base_mw(mois) × (1 + λ1 × écart + λ2 × signe(écart) × écart�
 Probabilités issues d'une erreur relative gaussienne de prévision, σ = 2 % (J+1),
 2,8 % (J+2, §3.2), puis 3,5 / 4,5 / 5,5 / 6,5 % (J+3 à J+6, extrapolé) :
 `p = Φ((valeur − seuil) / (σ × valeur))`, avec p_blanc = (1 − p_rouge) × P(CN > seuil blanc).
+
+### 9.4 Recalage (`scripts/calibrate.py`, `calibration.py`)
+
+Pour chaque jour depuis le 1er novembre : pointe et CN reconstituées à partir des
+prévisions **D-1** (consommation et ENR), stock et écart à la courbe guide d'après
+le calendrier officiel. Les jours rouge-éligibles hors apurement servent à ajuster
+`base_mw`, λ1, λ2 (grille ; à erreurs égales, λ les plus proches des défauts, puis
+intervalle de séparation le plus large). Les mois sans données reprennent le profil
+par défaut remis à l'échelle. La règle blanche est contrôlée (taux d'erreur et
+décalage optimal en MW), sans être modifiée.

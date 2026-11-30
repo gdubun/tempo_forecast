@@ -60,4 +60,7 @@ pytest
 
 # Prévision hors HA (contrôle / calibration)
 RTE_CLIENT_ID=... RTE_CLIENT_SECRET=... .venv/bin/python scripts/run_forecast.py
+
+# Recalage des seuils rouges sur la saison écoulée (--save / --load pour rejouer hors ligne)
+RTE_CLIENT_ID=... RTE_CLIENT_SECRET=... .venv/bin/python scripts/calibrate.py --save dumps/calib
 ```

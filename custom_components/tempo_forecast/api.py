@@ -37,6 +37,7 @@ RENEWABLE_TYPES = ("WIND_ONSHORE", "WIND_OFFSHORE", "SOLAR")
 # Priorité des prévisions de production : la plus récente d'abord.
 GENERATION_TYPE_PRIORITY = ("CURRENT", "ID", "D-1", "D-2", "D-3")
 SHORT_TERM_TYPE_PRIORITY = ("ID", "D-1", "D-2")
+HISTORY_CHUNK = dt.timedelta(days=7)
 TEMPO_COLORS = {"BLUE": TempoColor.BLUE, "WHITE": TempoColor.WHITE, "RED": TempoColor.RED}
 
 Series = dict[dt.datetime, float]
@@ -102,13 +103,15 @@ def _merge_by_priority(by_type: Mapping[str, Series], priority: Iterable[str]) -
     return merged
 
 
-def parse_short_term(data: Mapping[str, Any]) -> Series:
+def parse_short_term(
+    data: Mapping[str, Any], priority: Iterable[str] = SHORT_TERM_TYPE_PRIORITY
+) -> Series:
     """Consommation court terme → série horaire (MW), prévision la plus récente."""
     by_type: dict[str, Series] = defaultdict(dict)
     for block in _as_list(data.get("short_term")):
         if isinstance(block, dict):
             by_type[str(block.get("type"))].update(_parse_values(_as_list(block.get("values"))))
-    return to_hourly(_merge_by_priority(by_type, SHORT_TERM_TYPE_PRIORITY))
+    return to_hourly(_merge_by_priority(by_type, priority))
 
 
 def parse_weekly(data: Mapping[str, Any]) -> Series:
@@ -259,6 +262,42 @@ class RteClient:
         # Filtrage des filières côté client (paramètres éprouvés par le script legacy).
         data = await self._get(RTE_GENERATION_FORECAST_URL, {"type": "D-1,D-2,D-3"})
         return parse_generation(data)
+
+    async def _history(self, start: dt.date, end: dt.date, fetch) -> Series:
+        """Concatène des requêtes par tranches de 7 jours (limites de période RTE)."""
+        series: Series = {}
+        chunk_start = start
+        while chunk_start < end:
+            chunk_end = min(chunk_start + HISTORY_CHUNK, end)
+            series.update(await fetch(chunk_start, chunk_end))
+            chunk_start = chunk_end
+        return series
+
+    async def async_get_consumption_history(
+        self, start: dt.date, end: dt.date, kind: str = "D-1"
+    ) -> Series:
+        """Consommation passée (prévision ``kind`` ou ``REALISED``), horaire, MW."""
+
+        async def fetch(a: dt.date, b: dt.date) -> Series:
+            data = await self._get(
+                RTE_CONSUMPTION_SHORT_TERM_URL,
+                {"type": kind, "start_date": _rte_date(a), "end_date": _rte_date(b)},
+            )
+            return parse_short_term(data, (kind,))
+
+        return await self._history(start, end, fetch)
+
+    async def async_get_renewable_history(self, start: dt.date, end: dt.date) -> Series:
+        """Prévisions D-1 passées d'éolien + solaire, horaire, MW."""
+
+        async def fetch(a: dt.date, b: dt.date) -> Series:
+            data = await self._get(
+                RTE_GENERATION_FORECAST_URL,
+                {"type": "D-1", "start_date": _rte_date(a), "end_date": _rte_date(b)},
+            )
+            return parse_generation(data)
+
+        return await self._history(start, end, fetch)
 
     async def async_get_tempo_calendar(
         self, start: dt.date, end: dt.date
