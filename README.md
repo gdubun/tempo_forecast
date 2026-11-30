@@ -36,6 +36,91 @@ Un compte sur [data.rte-france.com](https://data.rte-france.com) est nécessaire
 application abonnée aux API *Consumption*, *Generation Forecast*, *Tempo Like Supply Contract*
 et *EcoWatt*. Les seuils rouges se règlent dans les options de l'intégration.
 
+## Carte Lovelace d'exemple
+
+Carte composée uniquement de cartes natives (aucune carte custom à installer). Les
+identifiants d'entités sont ceux d'une instance **en français** ; adaptez-les si votre
+instance est dans une autre langue (ex. `sensor.tempo_forecast_forecast_d_1` en anglais).
+
+```yaml
+type: vertical-stack
+cards:
+  # Aujourd'hui / demain (couleurs officielles) et EcoWatt
+  - type: glance
+    title: Tempo
+    columns: 3
+    entities:
+      - entity: sensor.tempo_forecast_couleur_du_jour
+        name: Aujourd'hui
+      - entity: sensor.tempo_forecast_couleur_de_demain
+        name: Demain
+      - entity: sensor.tempo_forecast_ecowatt
+        name: EcoWatt
+
+  # Prévision J+1 → J+6 avec le résumé de confiance
+  - type: markdown
+    title: Prévision
+    content: |
+      {% set pastille = {'bleu': '🔵', 'blanc': '⚪', 'rouge': '🔴'} %}
+      {% set jours = ['lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.', 'dim.'] %}
+      | Jour | | Prévision |
+      |:--|:-:|:--|
+      {% for i in range(1, 7) -%}
+      {%- set e = 'sensor.tempo_forecast_prevision_j_' ~ i -%}
+      {%- set d = state_attr(e, 'date') | as_datetime if state_attr(e, 'date') else none -%}
+      | {{ jours[d.weekday()] ~ ' ' ~ d.strftime('%d/%m') if d else 'J+' ~ i }} | {{ pastille.get(states(e), '❔') }} | {{ state_attr(e, 'confidence_summary') or '—' }} |
+      {% endfor %}
+      {%- set r = 'sensor.tempo_forecast_prochain_jour_rouge_prevu' %}
+      {% if states(r) not in ['unknown', 'unavailable'] %}
+      🔴 **Prochain rouge prévu : {{ (states(r) | as_datetime).strftime('%d/%m') }}**
+      (dans {{ state_attr(r, 'days_until') }} j, {{ (state_attr(r, 'p_rouge') * 100) | round }} %)
+      {% else %}
+      Aucun jour rouge prévu sur 6 jours.
+      {% endif %}
+
+  # Note détaillée de demain (dépliable via l'entité)
+  - type: entities
+    entities:
+      - entity: sensor.tempo_forecast_confiance_j_1
+        name: Confiance demain
+        secondary_info: last-updated
+      - type: attribute
+        entity: sensor.tempo_forecast_confiance_j_1
+        attribute: note
+        name: Pourquoi ?
+
+  # Stocks restants de l'année Tempo
+  - type: glance
+    title: Jours restants
+    columns: 3
+    entities:
+      - entity: sensor.tempo_forecast_jours_rouges_restants
+        name: Rouges
+      - entity: sensor.tempo_forecast_jours_blancs_restants
+        name: Blancs
+      - entity: sensor.tempo_forecast_jours_bleus_restants
+        name: Bleus
+
+  # Évolution de la confiance
+  - type: history-graph
+    title: Confiance J+1 / J+2 / J+3
+    hours_to_show: 72
+    entities:
+      - sensor.tempo_forecast_confiance_j_1
+      - sensor.tempo_forecast_confiance_j_2
+      - sensor.tempo_forecast_confiance_j_3
+```
+
+Rendu du bloc « Prévision » :
+
+| Jour | | Prévision |
+|:--|:-:|:--|
+| mar. 01/12 | ⚪ | Officiel RTE |
+| mer. 02/12 | ⚪ | Blanc très probable (76 %), rouge 24 % · données estimées |
+| jeu. 03/12 | ⚪ | Blanc très probable (86 %) · données estimées |
+| … | | |
+| dim. 06/12 | 🔵 | Dimanche, toujours bleu |
+
 ## Structure
 
 | Fichier | Rôle |
