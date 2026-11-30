@@ -3,7 +3,15 @@
     "step": {
       "user": {
         "title": "Tempo Forecast",
-        "description": "Identifiants de l'API RTE (data.rte-france.com).",
+        "description": "Identifiants d'une application data.rte-france.com abonnée aux API Consumption, Generation Forecast, Tempo Like Supply Contract et EcoWatt.",
+        "data": {
+          "client_id": "Client ID",
+          "client_secret": "Client secret"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Identifiants RTE refusés",
+        "description": "Saisissez de nouveaux identifiants RTE.",
         "data": {
           "client_id": "Client ID",
           "client_secret": "Client secret"
@@ -16,7 +24,66 @@
       "unknown": "Erreur inattendue"
     },
     "abort": {
-      "already_configured": "Déjà configuré"
+      "already_configured": "Déjà configuré",
+      "reauth_successful": "Identifiants mis à jour"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Calibration de l'heuristique rouge",
+        "description": "Seuils de base sur la pointe de consommation résiduelle (MW), par mois, et ressort de la courbe guide. Valeurs non publiées par RTE : à ajuster.",
+        "data": {
+          "threshold_nov": "Seuil novembre (MW)",
+          "threshold_dec": "Seuil décembre (MW)",
+          "threshold_jan": "Seuil janvier (MW)",
+          "threshold_feb": "Seuil février (MW)",
+          "threshold_mar": "Seuil mars (MW)",
+          "red_lambda1": "λ1 (effet linéaire)",
+          "red_lambda2": "λ2 (effet quadratique)",
+          "max_consecutive_red": "Rouges consécutifs max (0 = sans limite)"
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "forecast": {
+        "name": "Prévision J+{offset}",
+        "state": {
+          "bleu": "Bleu",
+          "blanc": "Blanc",
+          "rouge": "Rouge"
+        }
+      },
+      "official_today": {
+        "name": "Couleur du jour",
+        "state": {
+          "bleu": "Bleu",
+          "blanc": "Blanc",
+          "rouge": "Rouge"
+        }
+      },
+      "official_tomorrow": {
+        "name": "Couleur de demain",
+        "state": {
+          "bleu": "Bleu",
+          "blanc": "Blanc",
+          "rouge": "Rouge"
+        }
+      },
+      "red_remaining": {
+        "name": "Jours rouges restants"
+      },
+      "white_remaining": {
+        "name": "Jours blancs restants"
+      },
+      "blue_remaining": {
+        "name": "Jours bleus restants"
+      },
+      "red_drawn": {
+        "name": "Jours rouges (PP) tirés"
+      }
     }
   }
 }

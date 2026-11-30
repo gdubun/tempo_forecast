@@ -1,17 +1,157 @@
-"""Capteurs : couleur prévue pour J+1 .. J+N (+ probabilités / confiance en attributs)."""
+"""Capteurs Tempo : prévision J+1..J+N, couleurs officielles, stocks restants."""
 
 from __future__ import annotations
 
-from homeassistant.config_entries import ConfigEntry
+from collections.abc import Callable
+from dataclasses import dataclass
+from typing import Any
+
+from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, SensorStateClass
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
+from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
+from homeassistant.helpers.update_coordinator import CoordinatorEntity
+
+from . import TempoConfigEntry
+from .calendar_rules import TempoColor
+from .const import DOMAIN, FORECAST_HORIZON_DAYS
+from .coordinator import TempoData, TempoForecastCoordinator
+from .forecast import DayForecast, Method
+
+COLOR_OPTIONS = [c.value for c in TempoColor]
 
 
 async def async_setup_entry(
     hass: HomeAssistant,
-    entry: ConfigEntry,
-    async_add_entities: AddEntitiesCallback,
+    entry: TempoConfigEntry,
+    async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     """Crée les entités capteur."""
-    # TODO: une entité par jour d'horizon (SensorDeviceClass.ENUM : bleu/blanc/rouge).
-    raise NotImplementedError
+    coordinator = entry.runtime_data
+    entities: list[SensorEntity] = [
+        TempoForecastSensor(coordinator, offset) for offset in range(1, FORECAST_HORIZON_DAYS + 1)
+    ]
+    entities += [TempoOfficialSensor(coordinator, offset) for offset in (0, 1)]
+    entities += [TempoStockSensor(coordinator, desc) for desc in STOCK_SENSORS]
+    async_add_entities(entities)
+
+
+class TempoEntity(CoordinatorEntity[TempoForecastCoordinator]):
+    """Base commune : un appareil « service » par entrée."""
+
+    _attr_has_entity_name = True
+
+    def __init__(self, coordinator: TempoForecastCoordinator, key: str) -> None:
+        super().__init__(coordinator)
+        entry_id = coordinator.config_entry.entry_id
+        self._attr_unique_id = f"{entry_id}_{key}"
+        self._attr_device_info = DeviceInfo(
+            identifiers={(DOMAIN, entry_id)},
+            name="Tempo Forecast",
+            manufacturer="RTE (données)",
+            entry_type=DeviceEntryType.SERVICE,
+        )
+
+
+class TempoForecastSensor(TempoEntity, SensorEntity):
+    """Couleur prévue pour J+offset."""
+
+    _attr_device_class = SensorDeviceClass.ENUM
+    _attr_options = COLOR_OPTIONS
+    _attr_translation_key = "forecast"
+
+    def __init__(self, coordinator: TempoForecastCoordinator, offset: int) -> None:
+        super().__init__(coordinator, f"forecast_j{offset}")
+        self._offset = offset
+        self._attr_translation_placeholders = {"offset": str(offset)}
+
+    @property
+    def _forecast(self) -> DayForecast | None:
+        forecasts = self.coordinator.data.forecasts
+        return forecasts[self._offset - 1] if len(forecasts) >= self._offset else None
+
+    @property
+    def native_value(self) -> str | None:
+        fc = self._forecast
+        if fc is None or fc.method is Method.NO_DATA:
+            return None
+        return fc.color.value
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        fc = self._forecast
+        if fc is None:
+            return {}
+        probs = fc.probabilities or {}
+        return {
+            "date": fc.day.isoformat(),
+            "method": fc.method.value,
+            "confidence": _round(fc.confidence, 3),
+            "p_bleu": _round(probs.get(TempoColor.BLUE), 3),
+            "p_blanc": _round(probs.get(TempoColor.WHITE), 3),
+            "p_rouge": _round(probs.get(TempoColor.RED), 3),
+            "peak_residual_mw": _round(fc.peak_residual_mw, 0),
+            "red_threshold_mw": _round(fc.red_threshold_mw, 0),
+            "net_consumption_mw": _round(fc.net_consumption_mw, 0),
+            "white_threshold_mw": _round(fc.white_threshold_mw, 0),
+            "cn_norm": _round(fc.cn_norm, 3),
+            "seuil_br": _round(fc.seuil_br, 3),
+            "renewable_estimated": fc.renewable_estimated,
+            "red_remaining_after": fc.red_remaining,
+            "white_remaining_after": fc.white_remaining,
+            "ecowatt": self.coordinator.data.ecowatt.get(fc.day),
+        }
+
+
+class TempoOfficialSensor(TempoEntity, SensorEntity):
+    """Couleur officielle publiée par RTE (J ou J+1)."""
+
+    _attr_device_class = SensorDeviceClass.ENUM
+    _attr_options = COLOR_OPTIONS
+
+    def __init__(self, coordinator: TempoForecastCoordinator, offset: int) -> None:
+        key = "official_today" if offset == 0 else "official_tomorrow"
+        super().__init__(coordinator, key)
+        self._attr_translation_key = key
+        self._offset = offset
+
+    @property
+    def native_value(self) -> str | None:
+        color = self.coordinator.data.official_color(self._offset)
+        return color.value if color else None
+
+
+@dataclass(frozen=True, slots=True)
+class StockDescription:
+    """Description d'un capteur de stock."""
+
+    key: str
+    value: Callable[[TempoData], int]
+
+
+STOCK_SENSORS = (
+    StockDescription("red_remaining", lambda d: d.stock.red),
+    StockDescription("white_remaining", lambda d: d.stock.white),
+    StockDescription("blue_remaining", lambda d: d.stock.blue),
+    StockDescription("red_drawn", lambda d: d.stock.red_drawn),
+)
+
+
+class TempoStockSensor(TempoEntity, SensorEntity):
+    """Jours restants / tirés dans l'année Tempo (selon les couleurs officielles)."""
+
+    _attr_state_class = SensorStateClass.MEASUREMENT
+    _attr_native_unit_of_measurement = "j"
+
+    def __init__(self, coordinator: TempoForecastCoordinator, desc: StockDescription) -> None:
+        super().__init__(coordinator, desc.key)
+        self._attr_translation_key = desc.key
+        self._desc = desc
+
+    @property
+    def native_value(self) -> int:
+        return self._desc.value(self.coordinator.data)
+
+
+def _round(value: float | None, digits: int) -> float | None:
+    return None if value is None else round(value, digits)
