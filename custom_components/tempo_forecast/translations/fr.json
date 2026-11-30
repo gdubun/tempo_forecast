@@ -1,0 +1,22 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Tempo Forecast",
+        "description": "Identifiants de l'API RTE (data.rte-france.com).",
+        "data": {
+          "client_id": "Client ID",
+          "client_secret": "Client secret"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Identifiants invalides",
+      "cannot_connect": "Impossible de joindre l'API RTE",
+      "unknown": "Erreur inattendue"
+    },
+    "abort": {
+      "already_configured": "Déjà configuré"
+    }
+  }
+}

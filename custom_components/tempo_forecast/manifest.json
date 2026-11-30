@@ -1,0 +1,12 @@
+{
+  "domain": "tempo_forecast",
+  "name": "Tempo Forecast",
+  "codeowners": [],
+  "config_flow": true,
+  "documentation": "https://github.com/OWNER/ha-tempo",
+  "integration_type": "service",
+  "iot_class": "cloud_polling",
+  "issue_tracker": "https://github.com/OWNER/ha-tempo/issues",
+  "requirements": [],
+  "version": "0.1.0"
+}

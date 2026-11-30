@@ -1,0 +1,229 @@
+# Algorithme de sélection des couleurs Tempo — saison 2026-2027
+
+## Sources
+
+| Réf. | Document | Statut |
+|---|---|---|
+| [CRE-2026] | Délibération CRE n°2026-189 du 21 octobre 2026 (tirage des jours Tempo) | Lu intégralement |
+| [RTE-PP] | Note RTE « Méthode de sélection des jours PP », 16 septembre 2026 | Lue intégralement |
+| [CRE-2014] | Délibération CRE du 30 octobre 2014 (contraintes historiques) | Connue via [CRE-2026] |
+| [RTE-Tempo] | Fiche RTE « Méthode de choix des jours Tempo » (algorithme historique) | **Non consultée** — paramètres repris de la version publiée depuis 2014, voir §8 |
+
+Les éléments marqués ⚠️ sont des hypothèses ou des valeurs à confirmer.
+
+---
+
+## 1. Cadre général
+
+L'année Tempo court du **1er septembre au 31 août**. Elle compte un stock fixe de jours.
+
+| Couleur | Nombre | Période possible | Jours interdits |
+|---|---|---|---|
+| Rouge | 22 | 1er novembre → 31 mars | Samedi, dimanche, jours fériés nationaux, **24 et 31 décembre** (depuis le 01/11/2026) |
+| Blanc | 43 | Toute l'année | Dimanche |
+| Bleu | 300 (⚠️ 301 les années comportant un 29 février) | Toute l'année | — |
+
+Le dimanche est toujours bleu.
+
+Depuis le 1er novembre 2026, deux algorithmes coexistent :
+
+- **Rouge** : algorithme des jours PP (période de pointe) du mécanisme de capacité. Un jour PP vaut un jour rouge Tempo.
+- **Blanc** : algorithme historique RTE de 2014, recalibré sur les données prospectives les plus récentes.
+- **Bleu** : tout jour ni rouge ni blanc.
+
+---
+
+## 2. Grandeurs d'entrée
+
+| Grandeur | Utilisée pour | Définition |
+|---|---|---|
+| **Pointe de consommation résiduelle prévisionnelle** | Rouge (PP) | Maximum horaire de la prévision de consommation France hors effacement, moins la prévision de production éolienne et photovoltaïque. |
+| **Consommation nette** (CN) | Blanc | Consommation France moins la production éolienne et solaire, moyenne journalière prévisionnelle. ⚠️ Fenêtre 6h→6h et éventuelle correction de température à confirmer. |
+| **Stock_R** | Rouge | Nombre de jours rouges restant à tirer. |
+| **Stock_BR** | Blanc | Nombre de jours blancs + rouges restant à tirer. |
+| **j** | Blanc | Numéro du jour dans l'année Tempo (1 = 1er septembre). |
+| **S(j)** | Rouge | Nombre cumulé de jours PP déjà tirés au jour j. |
+
+Point d'attention : le rouge utilise une **pointe horaire**, le blanc une **moyenne journalière**. Les deux grandeurs ne sont pas directement comparables.
+
+---
+
+## 3. Jours rouges — algorithme PP (depuis le 01/11/2026)
+
+### 3.1 Éligibilité
+
+Un jour J est éligible au rouge si toutes les conditions suivantes sont réunies :
+
+1. J est compris entre le 1er novembre et le 31 mars.
+2. J est un jour ouvré (lundi au vendredi, vacances scolaires incluses).
+3. J n'est pas un jour férié national.
+4. J n'est ni le 24 ni le 31 décembre.
+5. Stock_R > 0.
+6. Le plafond du tunnel mensuel n'est pas déjà atteint (§3.3).
+
+### 3.2 Seuils de décision (calibration annuelle, avant la saison)
+
+RTE calcule les seuils une fois par an, avant le 1er novembre, en trois étapes.
+
+**Étape 1 — Seuils J-1 bruts.** RTE optimise par **programmation dynamique** (équation de Bellman) sur 200 scénarios climatiques. L'objectif est de maximiser la somme des pointes de consommation résiduelle des jours tirés. Le seuil `seuil(j, s)` représente le gain espéré à attendre plutôt qu'à tirer aujourd'hui, pour un jour j et un stock déjà consommé s. Le tunnel mensuel min/max est intégré comme contrainte.
+
+**Étape 2 — Ajustement par la courbe guide.** Un mécanisme de rappel, de type ressort, corrige le seuil selon l'écart entre le cumul réel et la cible de la courbe guide :
+
+```
+écart = S(j) − S_guide(j)
+
+seuil_ajusté(j, s) = seuil(j, s) × (1 + λ1 × écart + λ2 × signe(écart) × écart²)
+```
+
+- Si l'écart est négatif (retard sur la courbe guide), le seuil baisse et le tirage est favorisé.
+- Si l'écart est positif (avance sur la courbe guide), le seuil monte et le tirage est freiné.
+- λ1 règle l'effet linéaire, λ2 l'effet quadratique. ⚠️ Leurs valeurs ne sont pas publiées dans la note.
+
+**Étape 3 — Seuils J-2.** On applique aux seuils J-1 ajustés une **marge multiplicative**, car la prévision à J-2 est moins fiable. Statistiquement, l'écart J-2/J-1 vaut environ +0,2 % en moyenne, avec un écart-type d'environ 2,8 %. ⚠️ La valeur de la marge n'est pas publiée.
+
+**Publication.** RTE publie pour chaque saison deux tableaux de seuils en MW, l'un pour J-1 et l'autre pour J-2. En ligne figure le jour, en colonne le nombre de jours PP restant à tirer.
+
+### 3.3 Tunnel mensuel et courbe guide
+
+Valeurs cumulées en fin de mois :
+
+| Fin de mois | Min | Courbe guide | Max | Cible du mois |
+|---|---|---|---|---|
+| Novembre | 0 | 1 | 3 | 1 |
+| Décembre | **6** | **6** | **6** | 5 |
+| Janvier | 13 | 16 | 19 | 10 |
+| Février | 20 | 21 | 22 | 5 |
+| Mars | 22 | 22 | 22 | 1 |
+
+Le 31 décembre, le cumul doit valoir **exactement 6**. Si le cumul approche du minimum en fin de mois, RTE tire des jours dits **d'apurement**, quelle que soit la consommation.
+
+### 3.4 Décision quotidienne
+
+| Canal | Critère | Fenêtre de décision |
+|---|---|---|
+| Normal | Pointe de consommation résiduelle prévue > seuil de la table | J-2 avant 12h (table J-2), sinon J-1 au plus tard à 9h30 (table J-1) |
+| Exceptionnel | EcoWatt orange ou rouge | De J-3 à J-1 19h |
+| Aucun tirage | — | « Non PP » publié en J-1 à 19h |
+
+Un jour PP publié n'est **jamais révisé**.
+
+**Exception** : si un EcoWatt orange ou rouge survient après 10h30 en J-1 alors qu'un vert était prévu, un jour PP est imposé **sans** jour rouge Tempo.
+
+### 3.5 Plages horaires
+
+Côté mécanisme de capacité, un jour PP couvre les plages **7h-10h et 17h-20h**. Côté Tempo, la couleur s'applique à la journée tarifaire complète, avec les heures pleines et creuses propres à l'offre.
+
+---
+
+## 4. Jours blancs — algorithme historique RTE
+
+⚠️ Paramètres issus de la fiche RTE publiée depuis 2014. La délibération [CRE-2026] indique un recalage « à partir des données prospectives les plus récentes » : les coefficients ont pu changer.
+
+### 4.1 Normalisation
+
+```
+CN_norm = (CN − 46050) / 2160        (CN en MW)
+```
+
+### 4.2 Seuil blanc+rouge
+
+```
+Seuil_BR(j) = 4,00 − 0,015 × j − 0,026 × Stock_BR
+```
+
+En MW, le seuil baisse d'environ 32 MW par jour écoulé. Il baisse aussi d'environ 56 MW par jour blanc ou rouge déjà consommé.
+
+### 4.3 Seuil rouge historique (pour mémoire, plus utilisé depuis le 01/11/2026)
+
+```
+Seuil_R(j) = 3,15 − 0,010 × j − 0,031 × Stock_R
+```
+
+L'ancienne contrainte imposait au maximum 5 jours rouges consécutifs. ⚠️ On ne sait pas si cette contrainte survit sous l'algorithme PP : la note RTE n'en parle pas.
+
+### 4.4 Règle
+
+Un jour est **blanc** si toutes les conditions suivantes sont réunies :
+
+- ce n'est pas un dimanche ;
+- il n'est pas déjà rouge ;
+- il reste des jours blancs en stock ;
+- `CN_norm > Seuil_BR(j)`.
+
+⚠️ La façon dont Stock_BR intègre les jours rouges tirés par l'algorithme PP n'est pas documentée.
+
+⚠️ L'existence d'un tirage forcé en fin d'année (vidage du stock blanc avant le 31 août) n'est pas documentée.
+
+---
+
+## 5. Pseudocode consolidé
+
+```text
+POUR chaque jour J de l'année Tempo :
+
+  SI J est un dimanche :
+      couleur(J) ← BLEU ; CONTINUER
+
+  # --- 1. Canal rouge (PP) ---
+  SI eligible_rouge(J) :                  # §3.1
+      s ← 22 − Stock_R
+      SI ecowatt_orange_ou_rouge(J) ET décision avant J-1 19h :
+          PP(J) ← VRAI
+          SI ecowatt déclenché après J-1 10h30 avec prévision verte :
+              rouge(J) ← FAUX             # PP sans rouge Tempo (§3.4)
+          SINON :
+              rouge(J) ← VRAI
+      SINON SI maintenant < J-2 12h ET pointe_CR_prev_J2(J) > seuil_J2(J, s) :
+          rouge(J) ← VRAI
+      SINON SI maintenant ≤ J-1 9h30 ET pointe_CR_prev_J1(J) > seuil_J1_ajusté(J, s) :
+          rouge(J) ← VRAI
+      SINON SI apurement_requis(J) :      # minimum du tunnel en fin de mois
+          rouge(J) ← VRAI
+      SI rouge(J) :
+          couleur(J) ← ROUGE ; Stock_R −= 1 ; Stock_BR −= 1 ; CONTINUER
+
+  # --- 2. Canal blanc (algorithme historique) ---
+  SI Stock_blanc > 0 :
+      CN_norm ← (CN_prev(J) − 46050) / 2160
+      SI CN_norm > 4,00 − 0,015 × j − 0,026 × Stock_BR :
+          couleur(J) ← BLANC ; Stock_BR −= 1 ; CONTINUER
+
+  # --- 3. Par défaut ---
+  couleur(J) ← BLEU
+```
+
+---
+
+## 6. Calendrier de publication
+
+| Période | Rouge | Blanc et bleu |
+|---|---|---|
+| Jusqu'au 31/10/2027 | Tirage PP dès J-2 avant 12h ou J-1 9h30 ; **publication officielle Tempo en J-1 à 10h30** | J-1 à 10h30 |
+| À partir du 01/11/2027 | Publication sur la page publique RTE **au plus tard 1h après le tirage PP**, plus des notifications automatiques non engageantes | J-1 à 10h30 (⚠️ inchangé, sauf évolution ultérieure) |
+
+Pendant l'hiver 2026-2027, le jour PP peut donc être connu avant la couleur Tempo officielle. C'est le cas notamment en J-2, via les publications du mécanisme de capacité.
+
+---
+
+## 7. Performances annoncées (RTE, rapportées par la CRE)
+
+| Indicateur | Algorithme PP | Ancien algorithme Tempo |
+|---|---|---|
+| Efficacité moyenne sur les 4 derniers hivers (énergie des 22 jours tirés / énergie des 22 jours les plus tendus) | 94 % | 95 % |
+| Jours d'apurement maximum | 3 | 13 (hiver 2025-2026) |
+| Sur 1 400 scénarios prospectifs | 90 % des scénarios au-dessus de 93 % d'efficacité et sous 3 jours d'apurement | — |
+
+---
+
+## 8. Informations manquantes ou à confirmer
+
+1. **Tables de seuils PP 2026-2027** (J-1 et J-2, en MW) publiées par RTE : non récupérées. Elles sont indispensables pour reproduire le tirage rouge.
+2. **λ1, λ2 et marge J-2** : non publiés dans la note RTE du 16/09/2026.
+3. **Paramètres actuels de l'algorithme blanc** : la délibération mentionne un recalage. Les valeurs ci-dessus (46050 / 2160 / 4,00 / 0,015 / 0,026) correspondent à la fiche historique. Elles restent cohérentes avec les ordres de grandeur observés en octobre 2026, mais la fiche RTE à jour n'a pas été consultée.
+4. **Définition exacte de la CN pour le blanc** : fenêtre horaire, correction de température éventuelle, prévision utilisée.
+5. **Articulation Stock_BR / rouges PP** : non documentée.
+6. **Contrainte des 5 rouges consécutifs** : maintenue ou abandonnée ?
+7. **24 et 31 décembre côté PP** : la CRE « estime » qu'ils devraient être exclus. La note RTE, antérieure à la délibération, les considérait encore éligibles. La position effective du mécanisme de capacité reste à vérifier. Pour Tempo, l'exclusion est actée.
+8. **Couleur Tempo d'un jour « PP sans rouge »** (cas EcoWatt tardif) : blanc ou bleu selon l'algorithme blanc ? Non précisé.
+9. **Blancs sur jours fériés et samedis** : autorisés selon la règle générale (« sauf dimanche »). ⚠️ À confirmer pour les jours fériés.
+10. **Vidage du stock blanc en fin d'année Tempo** : règle non documentée.
