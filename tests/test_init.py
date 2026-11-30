@@ -53,6 +53,8 @@ async def test_setup_and_sensors(hass, config_entry, mock_client):
     assert conf.attributes["unit_of_measurement"] == "%"
     assert conf.attributes["color"] == "rouge"
     assert conf.attributes["note"] == j1.attributes["confidence_note"]
+    assert conf.attributes["summary"] == j1.attributes["confidence_summary"]
+    assert conf.attributes["summary"] == "Rouge quasi certain (100 %)"
     assert hass.states.get("sensor.tempo_forecast_forecast_d_3").attributes["reliability"] == "low"
 
     next_red = hass.states.get("sensor.tempo_forecast_next_forecast_red_day")

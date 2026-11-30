@@ -287,6 +287,8 @@ couleur officielle, un dimanche, un EcoWatt ou un apurement). La **note** (`expl
 détaille en français : verdict, position de la pointe et de la CN par rapport aux seuils,
 raison d'une couleur impossible (week-end, férié, plafond du tunnel, stock…), écart à la
 courbe guide, couleur alternative (≥ 15 %), qualité des données et échéance.
+Un **résumé court** (`confidence_summary`, ≈ 60 caractères) reprend verdict, alternative
+et qualité des données, pour un affichage compact.
 
 ### 9.4 Recalage (`scripts/calibrate.py`, `calibration.py`)
 

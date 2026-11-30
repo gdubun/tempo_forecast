@@ -3,7 +3,7 @@
 import datetime as dt
 
 from custom_components.tempo_forecast.calendar_rules import TempoColor
-from custom_components.tempo_forecast.explain import confidence_note
+from custom_components.tempo_forecast.explain import confidence_note, confidence_summary
 from custom_components.tempo_forecast.forecast import DayInputs, TempoStock, compute_forecast
 
 D = dt.date
@@ -100,3 +100,31 @@ def test_qualifiers():
     fc, note = note_for(DayInputs(D(2027, 1, 13), 6, 63800, 45000))
     assert fc.confidence_pct < 60
     assert "incertain (" in note
+
+
+def summary_for(inp: DayInputs, stock: TempoStock = STOCK) -> str:
+    [fc] = compute_forecast([inp], stock)
+    return confidence_summary(fc)
+
+
+def test_summary_special_cases():
+    assert summary_for(DayInputs(D(2027, 1, 12), 1, official_color=TempoColor.RED)) == (
+        "Officiel RTE"
+    )
+    assert summary_for(DayInputs(D(2027, 1, 17), 2, 80000, 60000)) == "Dimanche, toujours bleu"
+    assert summary_for(DayInputs(D(2027, 1, 12), 3)) == "Données manquantes"
+
+
+def test_summary_with_alternative_and_degraded_data():
+    summary = summary_for(DayInputs(D(2027, 1, 12), 2, 63500, 60000, renewable_estimated=True))
+    assert summary.startswith("Blanc ")
+    assert ", rouge " in summary
+    assert summary.endswith(" · données estimées")
+    assert len(summary) <= 80
+
+
+def test_summary_clear_case():
+    assert summary_for(DayInputs(D(2027, 1, 12), 1, 82000, 60000)) == (
+        "Rouge quasi certain (100 %)"
+    )
+    assert summary_for(DayInputs(D(2027, 1, 14), 5, 82000, 60000)).endswith(" · échéance lointaine")

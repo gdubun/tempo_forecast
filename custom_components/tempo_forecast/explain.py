@@ -132,3 +132,37 @@ def confidence_note(fc: DayForecast) -> str:
     sentences += _alternative(fc)
     sentences += _data_sentences(fc)
     return " ".join(sentences)
+
+
+SHORT_SPECIAL_CASES = {
+    Method.OFFICIAL: "Officiel RTE",
+    Method.SUNDAY: "Dimanche, toujours bleu",
+    Method.ECOWATT: "Rouge imposé (EcoWatt)",
+    Method.CLEARING: "Rouge d'apurement (tunnel)",
+    Method.NO_DATA: "Données manquantes",
+}
+
+
+def confidence_summary(fc: DayForecast) -> str:
+    """Version courte de la note (≈ 60 caractères), pour un affichage compact.
+
+    Ex. : « Blanc très probable (76 %), rouge 24 % · données estimées ».
+    """
+    special = SHORT_SPECIAL_CASES.get(fc.method)
+    if special is not None:
+        return special
+    pct = fc.confidence_pct or 0
+    text = f"{COLOR_NAMES[fc.color].capitalize()} {_qualifier(pct)} ({pct} %)"
+    alternative = sorted(
+        ((p, c) for c, p in (fc.probabilities or {}).items() if c is not fc.color),
+        key=lambda item: item[0],
+        reverse=True,
+    )
+    if alternative and alternative[0][0] >= ALTERNATIVE_MIN_PROBABILITY:
+        probability, color = alternative[0]
+        text += f", {COLOR_NAMES[color]} {round(100 * probability)} %"
+    if fc.renewable_estimated or fc.consumption_from_weekly:
+        text += " · données estimées"
+    elif fc.horizon >= FAR_HORIZON:
+        text += " · échéance lointaine"
+    return text

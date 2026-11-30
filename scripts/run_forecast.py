@@ -39,7 +39,7 @@ from custom_components.tempo_forecast.const import (
     RTE_GENERATION_FORECAST_URL,
     RTE_TEMPO_CALENDAR_URL,
 )
-from custom_components.tempo_forecast.explain import confidence_note
+from custom_components.tempo_forecast.explain import confidence_note, confidence_summary
 from custom_components.tempo_forecast.forecast import compute_forecast
 
 DUMP_NAMES = {
@@ -143,6 +143,7 @@ async def main(as_json: bool, dump_dir: Path | None) -> int:
                         "method": fc.method.value,
                         "confidence": fc.confidence,
                         "confidence_pct": fc.confidence_pct,
+                        "confidence_summary": confidence_summary(fc),
                         "confidence_note": confidence_note(fc),
                         "peak_residual_mw": fc.peak_residual_mw,
                         "red_threshold_mw": fc.red_threshold_mw,
@@ -169,7 +170,8 @@ async def main(as_json: bool, dump_dir: Path | None) -> int:
             f"{_fmt(fc.peak_residual_mw):>11}{_fmt(fc.red_threshold_mw):>9}"
             f"{_fmt(fc.net_consumption_mw):>9}{_fmt(fc.white_threshold_mw):>9}{est}"
         )
-        print(f"{'':<12}↳ {confidence_note(fc)}")
+        print(f"{'':<12}↳ {confidence_summary(fc)}")
+        print(f"{'':<14}{confidence_note(fc)}")
     return 0
 
 

@@ -18,7 +18,7 @@ from . import TempoConfigEntry
 from .calendar_rules import TempoColor
 from .const import DOMAIN, FORECAST_HORIZON_DAYS
 from .coordinator import TempoData, TempoForecastCoordinator
-from .explain import confidence_note
+from .explain import confidence_note, confidence_summary
 from .forecast import DayForecast, Method
 
 COLOR_OPTIONS = [c.value for c in TempoColor]
@@ -105,6 +105,7 @@ class TempoForecastSensor(_DayEntity, SensorEntity):
             "confidence": _round(fc.confidence, 3),
             "confidence_pct": fc.confidence_pct,
             "confidence_note": confidence_note(fc),
+            "confidence_summary": confidence_summary(fc),
             "p_bleu": _round(probs.get(TempoColor.BLUE), 3),
             "p_blanc": _round(probs.get(TempoColor.WHITE), 3),
             "p_rouge": _round(probs.get(TempoColor.RED), 3),
@@ -146,6 +147,7 @@ class TempoConfidenceSensor(_DayEntity, SensorEntity):
         return {
             "date": fc.day.isoformat(),
             "color": None if fc.method is Method.NO_DATA else fc.color.value,
+            "summary": confidence_summary(fc),
             "note": confidence_note(fc),
         }
 
