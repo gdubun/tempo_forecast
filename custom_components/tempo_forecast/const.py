@@ -52,13 +52,15 @@ RED_TUNNEL: Final[dict[int, tuple[int, int, int]]] = {
 }
 
 # Seuils heuristiques sur la pointe de conso résiduelle (MW), par mois.
-# ⚠️ Non publiés par RTE : valeurs de départ À CALIBRER (options de l'intégration).
+# ⚠️ Non publiés par RTE. Recalés le 30/11/2026 (scripts/calibrate.py) sur novembre 2026 :
+# 2 rouges seulement → À RECONFIRMER. Déc.-mars : profil initial (72/72/72/70/68 GW)
+# remis à l'échelle de novembre.
 DEFAULT_RED_BASE_THRESHOLD_MW: Final[dict[int, float]] = {
-    11: 72000.0,
-    12: 72000.0,
-    1: 72000.0,
-    2: 70000.0,
-    3: 68000.0,
+    11: 67400.0,
+    12: 67400.0,
+    1: 67400.0,
+    2: 65500.0,
+    3: 63700.0,
 }
 # Ressort de la courbe guide : seuil × (1 + λ1·écart + λ2·signe(écart)·écart²).
 # ⚠️ Non publiés par RTE : valeurs de départ À CALIBRER.

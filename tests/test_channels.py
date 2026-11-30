@@ -4,6 +4,7 @@ import datetime as dt
 
 import pytest
 
+from custom_components.tempo_forecast.const import DEFAULT_RED_BASE_THRESHOLD_MW
 from custom_components.tempo_forecast.red_channel import (
     RedParams,
     clearing_required,
@@ -20,6 +21,7 @@ from custom_components.tempo_forecast.white_channel import (
 )
 
 D = dt.date
+JAN = DEFAULT_RED_BASE_THRESHOLD_MW[1]
 
 
 # --- Blanc -----------------------------------------------------------------
@@ -107,18 +109,18 @@ def test_red_eligibility():
 
 
 def test_red_threshold_on_guide():
-    assert red_threshold_mw(D(2027, 1, 4), 6) == pytest.approx(72000)
+    assert red_threshold_mw(D(2027, 1, 4), 6) == pytest.approx(JAN)
 
 
 def test_red_threshold_spring():
     ahead = red_threshold_mw(D(2027, 1, 4), 9)
     behind = red_threshold_mw(D(2027, 1, 4), 3)
-    assert ahead == pytest.approx(72000 * (1 + 0.03 + 0.018))
-    assert behind == pytest.approx(72000 * (1 - 0.03 - 0.018))
+    assert ahead == pytest.approx(JAN * (1 + 0.03 + 0.018))
+    assert behind == pytest.approx(JAN * (1 - 0.03 - 0.018))
 
 
 def test_red_threshold_j2_margin():
-    assert red_threshold_mw(D(2027, 1, 4), 6, horizon=2) == pytest.approx(72000 * 1.002)
+    assert red_threshold_mw(D(2027, 1, 4), 6, horizon=2) == pytest.approx(JAN * 1.002)
 
 
 def test_red_threshold_out_of_season():

@@ -114,9 +114,10 @@ def print_report(history: list[HistoryDay], fitted: RedParams | None) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    today = dt.datetime.now(PARIS).date()
+    tomorrow = dt.datetime.now(PARIS).date() + dt.timedelta(days=1)
     parser.add_argument("--start", type=dt.date.fromisoformat, default=None)
-    parser.add_argument("--end", type=dt.date.fromisoformat, default=today)
+    # Fin exclue ; par défaut demain, pour inclure la couleur du jour déjà publiée.
+    parser.add_argument("--end", type=dt.date.fromisoformat, default=tomorrow)
     parser.add_argument("--kind", default="D-1", choices=["D-1", "REALISED"])
     parser.add_argument("--save", type=Path, metavar="DOSSIER")
     parser.add_argument("--load", type=Path, metavar="DOSSIER")

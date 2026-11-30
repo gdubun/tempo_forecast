@@ -141,7 +141,9 @@ def test_recommended_thresholds_scale_default_profile():
         base_mw=66000, lambda1=0.01, lambda2=0.002, errors=0, samples=10, reds=2,
         margin=0.01, per_month={11: 66000},
     )  # fmt: skip
+    from custom_components.tempo_forecast.const import DEFAULT_RED_BASE_THRESHOLD_MW as DEF
+
     rec = recommended_thresholds(fit)
     assert rec[11] == 66000
-    assert rec[12] == 66000  # même défaut que novembre
-    assert rec[3] == pytest.approx(68000 * 66000 / 72000)
+    assert rec[12] == pytest.approx(DEF[12] * 66000 / DEF[11])
+    assert rec[3] == pytest.approx(DEF[3] * 66000 / DEF[11])

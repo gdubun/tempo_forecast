@@ -11,6 +11,7 @@ from custom_components.tempo_forecast.const import (
     CONF_RED_BASE_THRESHOLD,
     CONF_RED_LAMBDA1,
     CONF_RED_LAMBDA2,
+    DEFAULT_RED_BASE_THRESHOLD_MW,
     DOMAIN,
 )
 from custom_components.tempo_forecast.coordinator import red_params_from_options
@@ -70,4 +71,4 @@ async def test_options_flow(hass, config_entry, mock_client):
 def test_default_params():
     params = red_params_from_options({})
     assert params.max_consecutive is None
-    assert params.base_threshold_mw[1] == 72000
+    assert params.base_threshold_mw[1] == DEFAULT_RED_BASE_THRESHOLD_MW[1]

@@ -254,7 +254,7 @@ seuil(j) = base_mw(mois) × (1 + λ1 × écart + λ2 × signe(écart) × écart�
 
 - `S_guide(j)` : interpolation linéaire de la courbe guide (§3.3) au prorata des jours éligibles écoulés dans le mois.
 - Valeurs par défaut (`const.py`), **à calibrer** dans les options de l'intégration :
-  `base_mw` = 72 000 MW (nov.-janv.), 70 000 (févr.), 68 000 (mars) ; λ1 = 0,01 ; λ2 = 0,002 ; marge J-2 = 0,2 %.
+  `base_mw` = 67 400 MW (nov.-janv.), 65 500 (févr.), 63 700 (mars) — recalés sur novembre 2026, 2 rouges seulement (§9.4) ; λ1 = 0,01 ; λ2 = 0,002 ; marge J-2 = 0,2 %.
 - Plafond du tunnel atteint ou stock épuisé → pas de rouge. Apurement : si les jours éligibles restants du mois ≤ minimum du tunnel − cumul, le jour est rouge d'office.
 - EcoWatt orange ou rouge sur un jour éligible → rouge.
 
@@ -287,3 +287,14 @@ le calendrier officiel. Les jours rouge-éligibles hors apurement servent à aju
 intervalle de séparation le plus large). Les mois sans données reprennent le profil
 par défaut remis à l'échelle. La règle blanche est contrôlée (taux d'erreur et
 décalage optimal en MW), sans être modifiée.
+
+Premier recalage (30/11/2026, novembre 2026, prévisions D-1) :
+
+| Jour | Couleur | Pointe CR (MW) | Écart guide | Seuil recalé (MW) |
+|---|---|---|---|---|
+| 26/11 | rouge | 66 823 | −0,85 | 66 738 |
+| 27/11 | blanc | 67 389 | +0,1 | 67 477 |
+| 30/11 | rouge | 67 573 (prévision intraday) | +0,05 | 67 442 |
+
+Séparation obtenue par le seul ressort de la courbe guide (marge 0,3 %) : très fragile.
+Règle blanche : 3 erreurs sur 23 jours (6 blancs), décalage optimal +1 162 MW, non appliqué.
