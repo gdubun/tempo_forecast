@@ -182,3 +182,29 @@ def test_reliability():
         Reliability.NONE,
         Reliability.CERTAIN,
     ]
+
+
+def test_degraded_data_lowers_confidence():
+    stock = TempoStock(red=16, white=30, blue=150)
+    base = DayInputs(D(2027, 1, 12), 2, 66000.0, LOW_CN)
+    clean = compute_forecast([base], stock)[0]
+    from dataclasses import replace
+
+    estimated = compute_forecast([replace(base, renewable_estimated=True)], stock)[0]
+    both = compute_forecast(
+        [replace(base, renewable_estimated=True, consumption_from_weekly=True)], stock
+    )[0]
+    assert clean.color is estimated.color is both.color is R
+    assert clean.confidence_pct > estimated.confidence_pct > both.confidence_pct
+
+
+def test_confidence_pct_certain_cases():
+    stock = TempoStock(red=16, white=30, blue=150)
+    result = compute_forecast(
+        [
+            DayInputs(D(2027, 1, 12), 1, official_color=W),
+            DayInputs(D(2027, 1, 17), 6, LOW_PEAK, LOW_CN),
+        ],
+        stock,
+    )
+    assert [fc.confidence_pct for fc in result] == [100, 100]

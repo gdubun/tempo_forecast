@@ -82,6 +82,11 @@ FORECAST_RELATIVE_SIGMA: Final[dict[int, float]] = {
     6: 0.065,
 }
 
+# Incertitude supplémentaire (relative, ajoutée en quadrature) quand une donnée est dégradée.
+# ⚠️ À CALIBRER.
+SIGMA_RENEWABLE_ESTIMATED: Final = 0.03  # éolien/solaire extrapolés
+SIGMA_WEEKLY_CONSUMPTION: Final = 0.02  # conso issue de la prévision hebdomadaire
+
 # Options
 CONF_RED_BASE_THRESHOLD: Final = "red_base_threshold_mw"
 CONF_RED_LAMBDA1: Final = "red_lambda1"

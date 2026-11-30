@@ -125,3 +125,25 @@ def test_red_threshold_j2_margin():
 
 def test_red_threshold_out_of_season():
     assert red_threshold_mw(D(2026, 10, 5), 0) == float("inf")
+
+
+@pytest.mark.parametrize(
+    ("day", "drawn", "consecutive", "max_consecutive", "reason"),
+    [
+        (D(2026, 10, 6), 0, 0, None, "hors saison rouge (novembre-mars)"),
+        (D(2026, 12, 5), 1, 0, None, "samedi"),
+        (D(2026, 12, 6), 1, 0, None, "dimanche"),
+        (D(2026, 12, 25), 1, 0, None, "jour férié"),
+        (D(2026, 12, 24), 1, 0, None, "24 décembre"),
+        (D(2026, 12, 31), 1, 0, None, "31 décembre"),
+        (D(2027, 3, 1), 22, 0, None, "stock rouge épuisé"),
+        (D(2026, 11, 20), 3, 0, None, "plafond du tunnel de novembre atteint (3 rouges)"),
+        (D(2027, 1, 11), 8, 5, 5, "5 rouges consécutifs"),
+        (D(2027, 1, 11), 8, 5, None, None),
+    ],
+)
+def test_red_blocker(day, drawn, consecutive, max_consecutive, reason):
+    from custom_components.tempo_forecast.red_channel import red_blocker
+
+    params = RedParams(max_consecutive=max_consecutive)
+    assert red_blocker(day, drawn, consecutive, params) == reason

@@ -39,6 +39,7 @@ from custom_components.tempo_forecast.const import (
     RTE_GENERATION_FORECAST_URL,
     RTE_TEMPO_CALENDAR_URL,
 )
+from custom_components.tempo_forecast.explain import confidence_note
 from custom_components.tempo_forecast.forecast import compute_forecast
 
 DUMP_NAMES = {
@@ -141,6 +142,8 @@ async def main(as_json: bool, dump_dir: Path | None) -> int:
                         "color": fc.color.value,
                         "method": fc.method.value,
                         "confidence": fc.confidence,
+                        "confidence_pct": fc.confidence_pct,
+                        "confidence_note": confidence_note(fc),
                         "peak_residual_mw": fc.peak_residual_mw,
                         "red_threshold_mw": fc.red_threshold_mw,
                         "net_consumption_mw": fc.net_consumption_mw,
@@ -159,13 +162,14 @@ async def main(as_json: bool, dump_dir: Path | None) -> int:
     header += f"{'pointe CR':>11}{'seuil R':>9}{'CN':>9}{'seuil B':>9}"
     print(header)
     for fc in forecasts:
-        conf = "—" if fc.confidence is None else f"{fc.confidence:.0%}"
+        conf = "—" if fc.confidence_pct is None else f"{fc.confidence_pct} %"
         est = " (ENR estimée)" if fc.renewable_estimated else ""
         print(
             f"{fc.day.isoformat():<12}{fc.color.value:<8}{fc.method.value:<11}{conf:>6}"
             f"{_fmt(fc.peak_residual_mw):>11}{_fmt(fc.red_threshold_mw):>9}"
             f"{_fmt(fc.net_consumption_mw):>9}{_fmt(fc.white_threshold_mw):>9}{est}"
         )
+        print(f"{'':<12}↳ {confidence_note(fc)}")
     return 0
 
 

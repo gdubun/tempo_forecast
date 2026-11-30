@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, SensorStateClass
+from homeassistant.const import PERCENTAGE
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
@@ -17,6 +18,7 @@ from . import TempoConfigEntry
 from .calendar_rules import TempoColor
 from .const import DOMAIN, FORECAST_HORIZON_DAYS
 from .coordinator import TempoData, TempoForecastCoordinator
+from .explain import confidence_note
 from .forecast import DayForecast, Method
 
 COLOR_OPTIONS = [c.value for c in TempoColor]
@@ -33,6 +35,9 @@ async def async_setup_entry(
     coordinator = entry.runtime_data
     entities: list[SensorEntity] = [
         TempoForecastSensor(coordinator, offset) for offset in range(1, FORECAST_HORIZON_DAYS + 1)
+    ]
+    entities += [
+        TempoConfidenceSensor(coordinator, offset) for offset in range(1, FORECAST_HORIZON_DAYS + 1)
     ]
     entities += [TempoOfficialSensor(coordinator, offset) for offset in (0, 1)]
     entities += [TempoStockSensor(coordinator, desc) for desc in STOCK_SENSORS]
@@ -57,15 +62,11 @@ class TempoEntity(CoordinatorEntity[TempoForecastCoordinator]):
         )
 
 
-class TempoForecastSensor(TempoEntity, SensorEntity):
-    """Couleur prévue pour J+offset."""
+class _DayEntity(TempoEntity):
+    """Entité liée à la prévision de J+offset."""
 
-    _attr_device_class = SensorDeviceClass.ENUM
-    _attr_options = COLOR_OPTIONS
-    _attr_translation_key = "forecast"
-
-    def __init__(self, coordinator: TempoForecastCoordinator, offset: int) -> None:
-        super().__init__(coordinator, f"forecast_j{offset}")
+    def __init__(self, coordinator: TempoForecastCoordinator, key: str, offset: int) -> None:
+        super().__init__(coordinator, key)
         self._offset = offset
         self._attr_translation_placeholders = {"offset": str(offset)}
 
@@ -73,6 +74,17 @@ class TempoForecastSensor(TempoEntity, SensorEntity):
     def _forecast(self) -> DayForecast | None:
         forecasts = self.coordinator.data.forecasts
         return forecasts[self._offset - 1] if len(forecasts) >= self._offset else None
+
+
+class TempoForecastSensor(_DayEntity, SensorEntity):
+    """Couleur prévue pour J+offset."""
+
+    _attr_device_class = SensorDeviceClass.ENUM
+    _attr_options = COLOR_OPTIONS
+    _attr_translation_key = "forecast"
+
+    def __init__(self, coordinator: TempoForecastCoordinator, offset: int) -> None:
+        super().__init__(coordinator, f"forecast_j{offset}", offset)
 
     @property
     def native_value(self) -> str | None:
@@ -91,6 +103,8 @@ class TempoForecastSensor(TempoEntity, SensorEntity):
             "date": fc.day.isoformat(),
             "method": fc.method.value,
             "confidence": _round(fc.confidence, 3),
+            "confidence_pct": fc.confidence_pct,
+            "confidence_note": confidence_note(fc),
             "p_bleu": _round(probs.get(TempoColor.BLUE), 3),
             "p_blanc": _round(probs.get(TempoColor.WHITE), 3),
             "p_rouge": _round(probs.get(TempoColor.RED), 3),
@@ -106,6 +120,33 @@ class TempoForecastSensor(TempoEntity, SensorEntity):
             "red_remaining_after": fc.red_remaining,
             "white_remaining_after": fc.white_remaining,
             "ecowatt": self.coordinator.data.ecowatt.get(fc.day),
+        }
+
+
+class TempoConfidenceSensor(_DayEntity, SensorEntity):
+    """Confiance (%) dans la couleur prévue pour J+offset, avec sa note explicative."""
+
+    _attr_native_unit_of_measurement = PERCENTAGE
+    _attr_state_class = SensorStateClass.MEASUREMENT
+    _attr_translation_key = "confidence"
+
+    def __init__(self, coordinator: TempoForecastCoordinator, offset: int) -> None:
+        super().__init__(coordinator, f"confidence_j{offset}", offset)
+
+    @property
+    def native_value(self) -> int | None:
+        fc = self._forecast
+        return None if fc is None else fc.confidence_pct
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        fc = self._forecast
+        if fc is None:
+            return {}
+        return {
+            "date": fc.day.isoformat(),
+            "color": None if fc.method is Method.NO_DATA else fc.color.value,
+            "note": confidence_note(fc),
         }
 
 

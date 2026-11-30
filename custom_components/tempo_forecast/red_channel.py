@@ -10,7 +10,12 @@ from __future__ import annotations
 import datetime as dt
 from dataclasses import dataclass, field
 
-from .calendar_rules import is_red_calendar_eligible, red_eligible_days_left_in_month
+from .calendar_rules import (
+    RED_MONTHS,
+    is_french_public_holiday,
+    is_red_calendar_eligible,
+    red_eligible_days_left_in_month,
+)
 from .const import (
     DEFAULT_RED_BASE_THRESHOLD_MW,
     DEFAULT_RED_J2_MARGIN,
@@ -76,6 +81,40 @@ def clearing_required(day: dt.date, drawn: int) -> bool:
     return missing > 0 and red_eligible_days_left_in_month(day) <= missing
 
 
+MONTH_NAMES = {
+    1: "janvier", 2: "février", 3: "mars", 4: "avril", 5: "mai", 6: "juin",
+    7: "juillet", 8: "août", 9: "septembre", 10: "octobre", 11: "novembre", 12: "décembre",
+}  # fmt: skip
+
+
+def red_blocker(
+    day: dt.date,
+    drawn: int,
+    consecutive_reds_before: int = 0,
+    params: RedParams | None = None,
+) -> str | None:
+    """Raison pour laquelle le jour ne peut pas être rouge (§3.1), ou None s'il le peut."""
+    params = params or RedParams()
+    if day.month not in RED_MONTHS:
+        return "hors saison rouge (novembre-mars)"
+    if day.weekday() == 5:
+        return "samedi"
+    if day.weekday() == 6:
+        return "dimanche"
+    if is_french_public_holiday(day):
+        return "jour férié"
+    if day.month == 12 and day.day in (24, 31):
+        return f"{day.day} décembre"
+    if drawn >= RED_DAYS_PER_YEAR:
+        return "stock rouge épuisé"
+    if month_ceiling_reached(day, drawn):
+        ceiling = tunnel_at_month_end(day)[2]
+        return f"plafond du tunnel de {MONTH_NAMES[day.month]} atteint ({ceiling} rouges)"
+    if params.max_consecutive is not None and consecutive_reds_before >= params.max_consecutive:
+        return f"{consecutive_reds_before} rouges consécutifs"
+    return None
+
+
 def is_red_eligible(
     day: dt.date,
     drawn: int,
@@ -83,14 +122,7 @@ def is_red_eligible(
     params: RedParams | None = None,
 ) -> bool:
     """Éligibilité complète au rouge (§3.1) : calendrier, stock, plafond du tunnel."""
-    params = params or RedParams()
-    if not is_red_calendar_eligible(day):
-        return False
-    if drawn >= RED_DAYS_PER_YEAR or month_ceiling_reached(day, drawn):
-        return False
-    return not (
-        params.max_consecutive is not None and consecutive_reds_before >= params.max_consecutive
-    )
+    return red_blocker(day, drawn, consecutive_reds_before, params) is None
 
 
 def red_threshold_mw(

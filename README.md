@@ -15,9 +15,10 @@ Les stocks restants sont calculés à partir du calendrier Tempo officiel RTE.
 
 | Entité | Description |
 |---|---|
-| Prévision J+1 … J+6 | `bleu` / `blanc` / `rouge`. Attributs : probabilités, confiance, méthode (`official`, `ecowatt`, `apurement`, `threshold`, `sunday`, `no_data`), fiabilité des données (`certain`, `high`, `medium`, `low`, `none`), pointe et seuils |
+| Prévision J+1 … J+6 | `bleu` / `blanc` / `rouge`. Attributs : probabilités, confiance, méthode (`official`, `ecowatt`, `apurement`, `threshold`, `sunday`, `no_data`), fiabilité des données (`certain`, `high`, `medium`, `low`, `none`), `confidence_pct`, `confidence_note`, pointe et seuils |
 | Couleur du jour / de demain | Couleurs officielles RTE (demain : après publication) |
 | Jours rouges / blancs / bleus restants, jours rouges tirés | Stocks de l'année Tempo |
+| Confiance J+1 … J+6 | % de confiance dans la couleur prévue (qualité des données incluse). Attributs : `date`, `color`, `note` (explication en français) |
 | Prochain jour rouge prévu | Date du premier rouge prévu dans l'horizon (inconnu si aucun). Attributs : `days_until`, `p_rouge`, `method`, `reliability`, `red_probabilities` (p_rouge de J+1 à J+6) |
 | EcoWatt | Signal du jour `vert` / `orange` / `rouge` ; J+1 à J+3 en attributs. Dernière valeur conservée si l'API refuse l'appel (limite 1 / 15 min) |
 

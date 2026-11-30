@@ -278,6 +278,16 @@ Probabilités issues d'une erreur relative gaussienne de prévision, σ = 2 % (J
 2,8 % (J+2, §3.2), puis 3,5 / 4,5 / 5,5 / 6,5 % (J+3 à J+6, extrapolé) :
 `p = Φ((valeur − seuil) / (σ × valeur))`, avec p_blanc = (1 − p_rouge) × P(CN > seuil blanc).
 
+σ est élargi en quadrature quand une donnée est dégradée (constantes À CALIBRER) :
+`σ = √(σ_h² + σ_enr² + σ_hebdo²)`, σ_enr = 3 % si l'éolien/solaire est extrapolé,
+σ_hebdo = 2 % si la consommation vient de la prévision hebdomadaire.
+
+Le **% de confiance** exposé est la probabilité de la couleur retenue (100 % pour une
+couleur officielle, un dimanche, un EcoWatt ou un apurement). La **note** (`explain.py`)
+détaille en français : verdict, position de la pointe et de la CN par rapport aux seuils,
+raison d'une couleur impossible (week-end, férié, plafond du tunnel, stock…), écart à la
+courbe guide, couleur alternative (≥ 15 %), qualité des données et échéance.
+
 ### 9.4 Recalage (`scripts/calibrate.py`, `calibration.py`)
 
 Pour chaque jour depuis le 1er novembre : pointe et CN reconstituées à partir des

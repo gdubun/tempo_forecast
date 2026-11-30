@@ -94,6 +94,9 @@
           "orange": "Orange",
           "rouge": "Red"
         }
+      },
+      "confidence": {
+        "name": "Confidence D+{offset}"
       }
     }
   }

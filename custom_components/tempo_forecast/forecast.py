@@ -16,8 +16,16 @@ from .const import (
     ECOWATT_RED_LEVEL,
     FORECAST_RELATIVE_SIGMA,
     RED_DAYS_PER_YEAR,
+    SIGMA_RENEWABLE_ESTIMATED,
+    SIGMA_WEEKLY_CONSUMPTION,
 )
-from .red_channel import RedParams, clearing_required, is_red_eligible, red_threshold_mw
+from .red_channel import (
+    RedParams,
+    clearing_required,
+    guide_curve,
+    red_blocker,
+    red_threshold_mw,
+)
 from .white_channel import normalize_net_consumption, white_red_threshold, white_threshold_mw
 
 
@@ -108,6 +116,17 @@ class DayForecast:
     white_remaining: int | None = None  # après ce jour
     renewable_estimated: bool = False
     consumption_from_weekly: bool = False
+    red_drawn_before: int | None = None  # S(j) avant ce jour
+    guide_gap: float | None = None  # S(j) − S_guide(j)
+    red_blocker: str | None = None  # raison pour laquelle le rouge est impossible
+    white_blocker: str | None = None  # raison pour laquelle le blanc est impossible
+    ecowatt_level: int | None = None
+
+    @property
+    def confidence_pct(self) -> int | None:
+        """Confiance en % (probabilité de la couleur retenue, qualité des données incluse)."""
+        confidence = self.confidence
+        return None if confidence is None else round(100 * confidence)
 
     @property
     def reliability(self) -> Reliability:
@@ -131,15 +150,21 @@ def _phi(x: float) -> float:
     return 0.5 * (1 + math.erf(x / math.sqrt(2)))
 
 
-def _sigma(horizon: int) -> float:
-    return FORECAST_RELATIVE_SIGMA.get(horizon, max(FORECAST_RELATIVE_SIGMA.values()))
+def forecast_sigma(
+    horizon: int, renewable_estimated: bool = False, consumption_from_weekly: bool = False
+) -> float:
+    """Erreur relative de prévision : horizon, élargie (en quadrature) si données dégradées."""
+    base = FORECAST_RELATIVE_SIGMA.get(horizon, max(FORECAST_RELATIVE_SIGMA.values()))
+    extra_ren = SIGMA_RENEWABLE_ESTIMATED if renewable_estimated else 0.0
+    extra_weekly = SIGMA_WEEKLY_CONSUMPTION if consumption_from_weekly else 0.0
+    return math.sqrt(base**2 + extra_ren**2 + extra_weekly**2)
 
 
-def _exceed_probability(value: float, threshold: float, horizon: int) -> float:
+def _exceed_probability(value: float, threshold: float, sigma: float) -> float:
     """P(valeur réelle > seuil) avec une erreur relative gaussienne."""
     if math.isinf(threshold):
         return 0.0
-    scale = _sigma(horizon) * abs(value)
+    scale = sigma * abs(value)
     if scale == 0:
         return 1.0 if value > threshold else 0.0
     return _phi((value - threshold) / scale)
@@ -157,6 +182,7 @@ def _forecast_day(inp: DayInputs, stock: TempoStock, params: RedParams) -> DayFo
         "net_consumption_mw": inp.net_consumption_mw,
         "renewable_estimated": inp.renewable_estimated,
         "consumption_from_weekly": inp.consumption_from_weekly,
+        "ecowatt_level": inp.ecowatt_level,
     }
 
     if inp.official_color is not None:
@@ -173,9 +199,15 @@ def _forecast_day(inp: DayInputs, stock: TempoStock, params: RedParams) -> DayFo
             probabilities=_certain(TempoColor.BLUE),
         )
 
+    sigma = forecast_sigma(inp.horizon, inp.renewable_estimated, inp.consumption_from_weekly)
+
     # --- Canal rouge (PP) ---
     drawn = stock.red_drawn
-    red_ok = is_red_eligible(inp.day, drawn, stock.consecutive_reds, params)
+    blocker = red_blocker(inp.day, drawn, stock.consecutive_reds, params)
+    red_ok = blocker is None
+    base["red_drawn_before"] = drawn
+    base["guide_gap"] = drawn - guide_curve(inp.day)
+    base["red_blocker"] = blocker
     red_thr: float | None = None
     p_red = 0.0
     if red_ok:
@@ -195,11 +227,17 @@ def _forecast_day(inp: DayInputs, stock: TempoStock, params: RedParams) -> DayFo
             )
         red_thr = red_threshold_mw(inp.day, drawn, inp.horizon, params)
         if inp.peak_residual_mw is not None:
-            p_red = _exceed_probability(inp.peak_residual_mw, red_thr, inp.horizon)
+            p_red = _exceed_probability(inp.peak_residual_mw, red_thr, sigma)
 
     # --- Canal blanc ---
     j = tempo_day_index(inp.day)
-    white_ok = stock.white > 0 and is_white_allowed(inp.day)
+    if not is_white_allowed(inp.day):
+        white_blocker: str | None = "dimanche"
+    elif stock.white <= 0:
+        white_blocker = "stock blanc épuisé"
+    else:
+        white_blocker = None
+    white_ok = white_blocker is None
     seuil_br = white_red_threshold(j, stock.white_red)
     white_thr = white_threshold_mw(j, stock.white_red)
     cn_norm = None
@@ -207,7 +245,7 @@ def _forecast_day(inp: DayInputs, stock: TempoStock, params: RedParams) -> DayFo
     if inp.net_consumption_mw is not None:
         cn_norm = normalize_net_consumption(inp.net_consumption_mw)
         if white_ok:
-            p_white_if_not_red = _exceed_probability(inp.net_consumption_mw, white_thr, inp.horizon)
+            p_white_if_not_red = _exceed_probability(inp.net_consumption_mw, white_thr, sigma)
 
     details = {
         **base,
@@ -215,6 +253,7 @@ def _forecast_day(inp: DayInputs, stock: TempoStock, params: RedParams) -> DayFo
         "white_threshold_mw": white_thr,
         "cn_norm": cn_norm,
         "seuil_br": seuil_br,
+        "white_blocker": white_blocker,
     }
 
     missing_red = red_ok and inp.peak_residual_mw is None
