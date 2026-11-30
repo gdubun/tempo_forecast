@@ -11,6 +11,7 @@ Intégration Home Assistant `tempo_forecast` : prévision des couleurs Tempo (RT
 - `docs/legacy/` : référence de l'ancien algorithme, ne pas modifier ni importer ; exclu de ruff/pre-commit.
 - Algorithme documenté dans `docs/algo.md` (§9 = implémentation et hypothèses) — le tenir à jour avec le code.
 - Constantes non publiées par RTE (seuils rouges, λ, σ) : dans `const.py`, marquées « À CALIBRER ».
+- Coefficients du seuil blanc (A, B, C) : publiés par RTE **chaque saison**, dans `const.py` ; à mettre à jour avec `docs/algo.md` §4.
 
 ## Commandes
 - Lint : `ruff check . && ruff format --check .`

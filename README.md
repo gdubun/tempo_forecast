@@ -13,7 +13,7 @@ Prévision des couleurs **Tempo** (bleu / blanc / rouge) pour les jours J+1 à J
 selon les règles en vigueur depuis le 1er novembre 2026 :
 
 - **rouge** : algorithme des jours PP (pointe de consommation résiduelle, tunnel mensuel, courbe guide, apurement, EcoWatt) ;
-- **blanc** : algorithme historique RTE sur la consommation nette journalière ;
+- **blanc** : seuil RTE 2026-2027 sur la consommation nette journalière (92 100 − 225 × j − 375 × stock blanc+rouge, en MW) ;
 - **bleu** : le reste.
 
 Les stocks restants sont calculés à partir du calendrier Tempo officiel RTE.

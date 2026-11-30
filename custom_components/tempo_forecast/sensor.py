@@ -113,8 +113,6 @@ class TempoForecastSensor(_DayEntity, SensorEntity):
             "red_threshold_mw": _round(fc.red_threshold_mw, 0),
             "net_consumption_mw": _round(fc.net_consumption_mw, 0),
             "white_threshold_mw": _round(fc.white_threshold_mw, 0),
-            "cn_norm": _round(fc.cn_norm, 3),
-            "seuil_br": _round(fc.seuil_br, 3),
             "reliability": fc.reliability.value,
             "renewable_estimated": fc.renewable_estimated,
             "consumption_from_weekly": fc.consumption_from_weekly,

@@ -26,7 +26,7 @@ from .red_channel import (
     red_blocker,
     red_threshold_mw,
 )
-from .white_channel import normalize_net_consumption, white_red_threshold, white_threshold_mw
+from .white_channel import white_threshold_mw
 
 
 class Method(StrEnum):
@@ -110,8 +110,6 @@ class DayForecast:
     white_threshold_mw: float | None = None
     peak_residual_mw: float | None = None
     net_consumption_mw: float | None = None
-    cn_norm: float | None = None
-    seuil_br: float | None = None
     red_remaining: int | None = None  # après ce jour
     white_remaining: int | None = None  # après ce jour
     renewable_estimated: bool = False
@@ -238,21 +236,15 @@ def _forecast_day(inp: DayInputs, stock: TempoStock, params: RedParams) -> DayFo
     else:
         white_blocker = None
     white_ok = white_blocker is None
-    seuil_br = white_red_threshold(j, stock.white_red)
     white_thr = white_threshold_mw(j, stock.white_red)
-    cn_norm = None
     p_white_if_not_red = 0.0
-    if inp.net_consumption_mw is not None:
-        cn_norm = normalize_net_consumption(inp.net_consumption_mw)
-        if white_ok:
-            p_white_if_not_red = _exceed_probability(inp.net_consumption_mw, white_thr, sigma)
+    if inp.net_consumption_mw is not None and white_ok:
+        p_white_if_not_red = _exceed_probability(inp.net_consumption_mw, white_thr, sigma)
 
     details = {
         **base,
         "red_threshold_mw": red_thr,
         "white_threshold_mw": white_thr,
-        "cn_norm": cn_norm,
-        "seuil_br": seuil_br,
         "white_blocker": white_blocker,
     }
 

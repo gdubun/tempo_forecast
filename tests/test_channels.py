@@ -14,11 +14,7 @@ from custom_components.tempo_forecast.red_channel import (
     red_threshold_mw,
     tunnel_at_month_end,
 )
-from custom_components.tempo_forecast.white_channel import (
-    normalize_net_consumption,
-    white_red_threshold,
-    white_threshold_mw,
-)
+from custom_components.tempo_forecast.white_channel import white_threshold_mw
 
 D = dt.date
 JAN = DEFAULT_RED_BASE_THRESHOLD_MW[1]
@@ -27,19 +23,23 @@ JAN = DEFAULT_RED_BASE_THRESHOLD_MW[1]
 # --- Blanc -----------------------------------------------------------------
 
 
-def test_white_normalization():
-    assert normalize_net_consumption(46050) == 0
-    assert normalize_net_consumption(48210) == pytest.approx(1.0)
-
-
-def test_white_threshold():
-    assert white_red_threshold(100, 60) == pytest.approx(0.94)
-    assert white_threshold_mw(100, 60) == pytest.approx(46050 + 2160 * 0.94)
+@pytest.mark.parametrize(
+    ("day_index", "stock_br", "expected"),
+    [
+        (1, 65, 67500),  # 1er septembre
+        (62, 65, 53775),  # 1er novembre
+        (123, 40, 49425),  # 1er janvier
+        (212, 10, 40650),  # 31 mars
+    ],
+)
+def test_white_threshold_2627(day_index, stock_br, expected):
+    """Ordres de grandeur du tableau docs/algo.md §4.2 (92 100 − 225·j − 375·Stock)."""
+    assert white_threshold_mw(day_index, stock_br) == pytest.approx(expected)
 
 
 def test_white_threshold_decreases_with_time_and_stock():
-    assert white_red_threshold(101, 60) < white_red_threshold(100, 60)
-    assert white_red_threshold(100, 59) > white_red_threshold(100, 60)
+    assert white_threshold_mw(101, 60) == pytest.approx(white_threshold_mw(100, 60) - 225)
+    assert white_threshold_mw(100, 61) == pytest.approx(white_threshold_mw(100, 60) - 375)
 
 
 # --- Rouge : tunnel --------------------------------------------------------

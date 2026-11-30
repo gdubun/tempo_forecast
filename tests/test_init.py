@@ -46,6 +46,8 @@ async def test_setup_and_sensors(hass, config_entry, mock_client):
     assert j1.attributes["reliability"] == "high"
     assert j1.attributes["confidence_pct"] == 100
     assert j1.attributes["confidence_note"].startswith("Rouge quasi certain (100 %).")
+    assert "cn_norm" not in j1.attributes
+    assert "seuil_br" not in j1.attributes
     for offset in range(1, 7):
         assert hass.states.get(f"sensor.tempo_forecast_confidence_d_{offset}") is not None
     conf = hass.states.get("sensor.tempo_forecast_confidence_d_1")

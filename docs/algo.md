@@ -7,7 +7,8 @@
 | [CRE-2026] | Délibération CRE n°2026-189 du 21 octobre 2026 (tirage des jours Tempo) | Lu intégralement |
 | [RTE-PP] | Note RTE « Méthode de sélection des jours PP », 16 septembre 2026 | Lue intégralement |
 | [CRE-2014] | Délibération CRE du 30 octobre 2014 (contraintes historiques) | Connue via [CRE-2026] |
-| [RTE-Tempo] | Fiche RTE « Méthode de choix des jours Tempo » (algorithme historique) | **Non consultée** — paramètres repris de la version publiée depuis 2014, voir §8 |
+| [RTE-Tempo] | Fiche RTE « Méthode de choix des jours Tempo » (algorithme historique) | **Non consultée** — formule historique conservée pour mémoire (§4.4) |
+| [RTE-Blanc-2627] | `tableauseuils_tempoblanc_2627.xlsx` (RTE) — coefficients A, B, C du seuil blanc 2026-2027 | Coefficients relevés ; définitions de `j` et `Stock` non vérifiées dans le fichier |
 
 Les éléments marqués ⚠️ sont des hypothèses ou des valeurs à confirmer.
 
@@ -28,7 +29,7 @@ Le dimanche est toujours bleu.
 Depuis le 1er novembre 2026, deux algorithmes coexistent :
 
 - **Rouge** : algorithme des jours PP (période de pointe) du mécanisme de capacité. Un jour PP vaut un jour rouge Tempo.
-- **Blanc** : algorithme historique RTE de 2014, recalibré sur les données prospectives les plus récentes.
+- **Blanc** : algorithme RTE de 2014 dans sa forme, avec un seuil en MW recalibré pour 2026-2027 sur les données prospectives les plus récentes (§4).
 - **Bleu** : tout jour ni rouge ni blanc.
 
 ---
@@ -115,44 +116,68 @@ Côté mécanisme de capacité, un jour PP couvre les plages **7h-10h et 17h-20h
 
 ---
 
-## 4. Jours blancs — algorithme historique RTE
+## 4. Jours blancs — seuil RTE 2026-2027
 
-⚠️ Paramètres issus de la fiche RTE publiée depuis 2014. La délibération [CRE-2026] indique un recalage « à partir des données prospectives les plus récentes » : les coefficients ont pu changer.
+Source : [RTE-Blanc-2627]. Ces coefficients remplacent, pour la saison 2026-2027, le recalage annoncé par la délibération [CRE-2026].
 
-### 4.1 Normalisation
+### 4.1 Coefficients
 
-```
-CN_norm = (CN − 46050) / 2160        (CN en MW)
-```
+| Coefficient | Valeur | Unité |
+|---|---|---|
+| A | 92 100 | MW |
+| B | 225 | MW par jour écoulé |
+| C | 375 | MW par jour restant en stock |
 
-### 4.2 Seuil blanc+rouge
-
-```
-Seuil_BR(j) = 4,00 − 0,015 × j − 0,026 × Stock_BR
-```
-
-En MW, le seuil baisse d'environ 32 MW par jour écoulé. Il baisse aussi d'environ 56 MW par jour blanc ou rouge déjà consommé.
-
-### 4.3 Seuil rouge historique (pour mémoire, plus utilisé depuis le 01/11/2026)
+### 4.2 Seuil blanc
 
 ```
-Seuil_R(j) = 3,15 − 0,010 × j − 0,031 × Stock_R
+Seuil_B(j) = A − B × j − C × Stock
+           = 92 100 − 225 × j − 375 × Stock        (MW)
 ```
 
-L'ancienne contrainte imposait au maximum 5 jours rouges consécutifs. ⚠️ On ne sait pas si cette contrainte survit sous l'algorithme PP : la note RTE n'en parle pas.
+Le seuil s'exprime directement en MW : il n'y a plus d'étape de normalisation. Il baisse de 225 MW par jour écoulé et de 375 MW par jour restant en stock. Plus le stock est important, plus le tirage d'un blanc est facile.
 
-### 4.4 Règle
+⚠️ Hypothèses de lecture, à vérifier dans le fichier :
+
+- `j` = numéro du jour dans l'année Tempo (1 = 1er septembre), comme dans l'algorithme historique ;
+- `Stock` = jours blancs + rouges restant à tirer (Stock_BR), comme dans l'algorithme historique ;
+- grandeur comparée = consommation nette prévisionnelle (consommation − éolien − solaire), moyenne journalière.
+
+Sous ces hypothèses, les ordres de grandeur sont cohérents avec une consommation nette moyenne :
+
+| Date | j | Stock (estimé) | Seuil |
+|---|---|---|---|
+| 1er septembre | 1 | 65 | ≈ 67 500 MW (aucun blanc possible en pratique) |
+| 1er novembre | 62 | 65 | ≈ 53 800 MW |
+| 1er janvier | 123 | ≈ 40 | ≈ 49 400 MW |
+| 31 mars | 212 | ≈ 10 | ≈ 40 650 MW |
+
+Écart avec la formule historique : celle-ci donnait, convertie en MW, environ 54 690 − 32 × j − 56 × Stock. Le nouveau seuil part de plus haut mais décroît sept fois plus vite dans le temps. Les blancs se concentrent donc davantage au cœur et en fin d'hiver.
+
+### 4.3 Règle
 
 Un jour est **blanc** si toutes les conditions suivantes sont réunies :
 
 - ce n'est pas un dimanche ;
 - il n'est pas déjà rouge ;
 - il reste des jours blancs en stock ;
-- `CN_norm > Seuil_BR(j)`.
+- `CN_prev(J) > Seuil_B(j)`.
 
-⚠️ La façon dont Stock_BR intègre les jours rouges tirés par l'algorithme PP n'est pas documentée.
+⚠️ La façon dont le stock intègre les jours rouges tirés par l'algorithme PP n'est pas documentée.
 
 ⚠️ L'existence d'un tirage forcé en fin d'année (vidage du stock blanc avant le 31 août) n'est pas documentée.
+
+### 4.4 Formules historiques (pour mémoire, plus utilisées)
+
+Fiche RTE en vigueur de 2014 à 2026, en valeurs normalisées :
+
+```
+CN_norm     = (CN − 46050) / 2160
+Seuil_BR(j) = 4,00 − 0,015 × j − 0,026 × Stock_BR      (blanc, jusqu'à la saison 2025-2026)
+Seuil_R(j)  = 3,15 − 0,010 × j − 0,031 × Stock_R       (rouge, jusqu'au 31/10/2026)
+```
+
+L'ancienne contrainte imposait au maximum 5 jours rouges consécutifs. ⚠️ On ne sait pas si cette contrainte survit sous l'algorithme PP : la note RTE n'en parle pas.
 
 ---
 
@@ -182,10 +207,9 @@ POUR chaque jour J de l'année Tempo :
       SI rouge(J) :
           couleur(J) ← ROUGE ; Stock_R −= 1 ; Stock_BR −= 1 ; CONTINUER
 
-  # --- 2. Canal blanc (algorithme historique) ---
+  # --- 2. Canal blanc (seuil RTE 2026-2027) ---
   SI Stock_blanc > 0 :
-      CN_norm ← (CN_prev(J) − 46050) / 2160
-      SI CN_norm > 4,00 − 0,015 × j − 0,026 × Stock_BR :
+      SI CN_prev(J) > 92100 − 225 × j − 375 × Stock_BR :     # MW
           couleur(J) ← BLANC ; Stock_BR −= 1 ; CONTINUER
 
   # --- 3. Par défaut ---
@@ -219,11 +243,11 @@ Pendant l'hiver 2026-2027, le jour PP peut donc être connu avant la couleur Tem
 
 1. **Tables de seuils PP 2026-2027** (J-1 et J-2, en MW) publiées par RTE : non récupérées. Elles sont indispensables pour reproduire le tirage rouge.
 2. **λ1, λ2 et marge J-2** : non publiés dans la note RTE du 16/09/2026.
-3. **Paramètres actuels de l'algorithme blanc** : la délibération mentionne un recalage. Les valeurs ci-dessus (46050 / 2160 / 4,00 / 0,015 / 0,026) correspondent à la fiche historique. Elles restent cohérentes avec les ordres de grandeur observés en octobre 2026, mais la fiche RTE à jour n'a pas été consultée.
+3. **Paramètres de l'algorithme blanc** : ✅ coefficients 2026-2027 relevés dans `tableauseuils_tempoblanc_2627.xlsx` (A = 92 100 MW, B = 225 MW/jour, C = 375 MW/jour). ⚠️ Reste à confirmer dans le fichier l'origine de `j`, la définition de `Stock` et la grandeur comparée au seuil.
 4. **Définition exacte de la CN pour le blanc** : fenêtre horaire, correction de température éventuelle, prévision utilisée.
 5. **Articulation Stock_BR / rouges PP** : non documentée.
 6. **Contrainte des 5 rouges consécutifs** : maintenue ou abandonnée ?
-7. **24 et 31 décembre côté PP** : la CRE « estime » qu'ils devraient être exclus. La note RTE, antérieure à la délibération, les considérait encore éligibles. La position effective du mécanisme de capacité reste à vérifier. Pour Tempo, l'exclusion est actée.
+7. **24 et 31 décembre côté PP** : ✅ résolu. RTE indique sur sa page « Signaux PP » que ces deux dates sont désormais inéligibles au signal PP et signalées « non-PP », conformément à la délibération [CRE-2026].
 8. **Couleur Tempo d'un jour « PP sans rouge »** (cas EcoWatt tardif) : blanc ou bleu selon l'algorithme blanc ? Non précisé.
 9. **Blancs sur jours fériés et samedis** : autorisés selon la règle générale (« sauf dimanche »). ⚠️ À confirmer pour les jours fériés.
 10. **Vidage du stock blanc en fin d'année Tempo** : règle non documentée.
@@ -238,7 +262,7 @@ Correspondance avec le code (`custom_components/tempo_forecast/`) :
 |---|---|
 | Règles calendaires (§1, §3.1 points 1-4) | `calendar_rules.py` |
 | Tunnel, courbe guide, apurement, seuil rouge (§3.2-3.3) | `red_channel.py` |
-| Normalisation CN et Seuil_BR (§4) | `white_channel.py` |
+| Seuil blanc 2026-2027 en MW (§4) | `white_channel.py` |
 | Simulation séquentielle (§5) | `forecast.py` |
 | Pointe horaire et CN 6h→6h à partir des séries RTE | `aggregation.py` |
 
@@ -262,7 +286,7 @@ seuil(j) = base_mw(mois) × (1 + λ1 × écart + λ2 × signe(écart) × écart�
 
 | Point | Choix |
 |---|---|
-| §8.3 paramètres blanc | Valeurs historiques 46050 / 2160 / 4,00 / 0,015 / 0,026 |
+| §8.3 paramètres blanc | Coefficients RTE 2026-2027 (A = 92 100, B = 225, C = 375 MW), `j` = 1 au 1er septembre, Stock = Stock_BR : confirmé empiriquement sur novembre 2026, à vérifier dans le fichier RTE ⚠️ (1 erreur sur 23 jours, contre 5 avec le stock blanc seul et 3 avec la formule historique) |
 | §8.4 définition de la CN | Moyenne horaire 6h→6h (heure de Paris) de conso − éolien − PV |
 | §8.5 Stock_BR | Blancs restants + rouges restants |
 | §8.6 5 rouges consécutifs | Désactivé par défaut (option) |
@@ -270,7 +294,7 @@ seuil(j) = base_mw(mois) × (1 + λ1 × écart + λ2 × signe(écart) × écart�
 | §8.8 PP sans rouge | Non modélisé (EcoWatt → rouge) |
 | §8.9 blanc les jours fériés/samedis | Autorisé |
 | §8.10 vidage du stock blanc | Non modélisé |
-| Passage d'année Tempo dans l'horizon | Non géré (stock non réinitialisé au 1er septembre) |
+| Passage d'année Tempo dans l'horizon | Non géré (stock non réinitialisé au 1er septembre) ; les coefficients blancs 2026-2027 s'appliquent aussi aux saisons suivantes, à rendre saisonniers avant fin août 2027 |
 
 ### 9.3 Incertitude
 
@@ -309,4 +333,6 @@ Premier recalage (30/11/2026, novembre 2026, prévisions D-1) :
 | 30/11 | rouge | 67 573 (prévision intraday) | +0,05 | 67 442 |
 
 Séparation obtenue par le seul ressort de la courbe guide (marge 0,3 %) : très fragile.
-Règle blanche : 3 erreurs sur 23 jours (6 blancs), décalage optimal +1 162 MW, non appliqué.
+Règle blanche : formule historique 3 erreurs sur 23 jours (6 blancs) ; seuil RTE 2026-2027
+1 erreur sur 23 (05/11, bleu avec une CN 941 MW au-dessus du seuil), décalage optimal −960 MW
+(sans gain : 1 erreur), non appliqué.

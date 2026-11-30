@@ -30,12 +30,13 @@ RTE_TEMPO_CALENDAR_URL: Final = (
 )
 RTE_ECOWATT_URL: Final = f"{RTE_BASE_URL}/open_api/ecowatt/v5/signals"
 
-# --- Algorithme blanc (historique 2014, docs/algo.md §4) -------------------
-WHITE_CN_MEAN_MW: Final = 46050.0
-WHITE_CN_STD_MW: Final = 2160.0
-WHITE_SEUIL_A: Final = 4.00
-WHITE_SEUIL_B_PER_DAY: Final = 0.015
-WHITE_SEUIL_C_PER_STOCK: Final = 0.026
+# --- Algorithme blanc (seuil RTE 2026-2027, docs/algo.md §4) --------------
+# Source : tableauseuils_tempoblanc_2627.xlsx (RTE). Coefficients saisonniers :
+# à mettre à jour à chaque saison Tempo.
+# Seuil_B(j) = A − B·j − C·Stock_BR, en MW de consommation nette.
+WHITE_THRESHOLD_A_MW: Final = 92100.0
+WHITE_THRESHOLD_B_MW_PER_DAY: Final = 225.0
+WHITE_THRESHOLD_C_MW_PER_STOCK: Final = 375.0
 
 # Journée tarifaire Tempo : 6h -> 6h (heure de Paris) pour la moyenne de CN.
 TEMPO_DAY_START_HOUR: Final = 6

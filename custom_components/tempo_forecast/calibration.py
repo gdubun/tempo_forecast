@@ -8,7 +8,7 @@ tunnel au moment du tirage. Puis :
   qui séparent au mieux les jours rouges des autres :
   rouge ⇔ pointe / f(écart) > base_mw, avec f(écart) = 1 + λ1·écart + λ2·signe·écart² ;
 - blanc : sur les jours non rouges où le blanc est possible, on mesure le taux de
-  réussite de la règle historique et le décalage (MW) qui l'optimiserait.
+  réussite du seuil blanc RTE 2026-2027 et le décalage (MW) qui l'optimiserait.
 """
 
 from __future__ import annotations
@@ -221,7 +221,7 @@ def predict_red(h: HistoryDay, params: RedParams) -> bool:
 
 @dataclass(frozen=True, slots=True)
 class WhiteCheck:
-    """Contrôle de la règle blanche historique."""
+    """Contrôle du seuil blanc RTE 2026-2027."""
 
     samples: int
     whites: int

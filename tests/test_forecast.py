@@ -16,7 +16,7 @@ D = dt.date
 R, W, B = TempoColor.RED, TempoColor.WHITE, TempoColor.BLUE
 
 HIGH_PEAK, LOW_PEAK = 82000.0, 60000.0
-HIGH_CN, LOW_CN = 60000.0, 45000.0
+HIGH_CN, LOW_CN = 60000.0, 40000.0
 
 
 def days(start: dt.date, n: int, **kwargs) -> list[DayInputs]:
@@ -127,7 +127,8 @@ def test_missing_data():
 
 def test_missing_peak_outside_red_season_is_ok():
     stock = TempoStock(red=22, white=43, blue=300)
-    [fc] = compute_forecast([DayInputs(D(2026, 10, 6), 1, None, HIGH_CN)], stock)
+    # Seuil blanc du 06/10 ≈ 59,6 GW : CN nettement au-dessus pour un blanc franc.
+    [fc] = compute_forecast([DayInputs(D(2026, 10, 6), 1, None, 70000.0)], stock)
     assert fc.method is Method.THRESHOLD
     assert fc.color is W
 
