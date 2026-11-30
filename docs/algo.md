@@ -227,3 +227,53 @@ Pendant l'hiver 2026-2027, le jour PP peut donc être connu avant la couleur Tem
 8. **Couleur Tempo d'un jour « PP sans rouge »** (cas EcoWatt tardif) : blanc ou bleu selon l'algorithme blanc ? Non précisé.
 9. **Blancs sur jours fériés et samedis** : autorisés selon la règle générale (« sauf dimanche »). ⚠️ À confirmer pour les jours fériés.
 10. **Vidage du stock blanc en fin d'année Tempo** : règle non documentée.
+
+---
+
+## 9. Implémentation dans l'intégration
+
+Correspondance avec le code (`custom_components/tempo_forecast/`) :
+
+| Sujet | Module |
+|---|---|
+| Règles calendaires (§1, §3.1 points 1-4) | `calendar_rules.py` |
+| Tunnel, courbe guide, apurement, seuil rouge (§3.2-3.3) | `red_channel.py` |
+| Normalisation CN et Seuil_BR (§4) | `white_channel.py` |
+| Simulation séquentielle (§5) | `forecast.py` |
+| Pointe horaire et CN 6h→6h à partir des séries RTE | `aggregation.py` |
+
+### 9.1 Seuil rouge heuristique
+
+Les tables PP n'étant pas publiées (§8.1), le seuil sur la pointe de consommation
+résiduelle est :
+
+```
+seuil(j) = base_mw(mois) × (1 + λ1 × écart + λ2 × signe(écart) × écart²) × (1 + marge si horizon ≥ 2)
+écart    = S(j) − S_guide(j)
+```
+
+- `S_guide(j)` : interpolation linéaire de la courbe guide (§3.3) au prorata des jours éligibles écoulés dans le mois.
+- Valeurs par défaut (`const.py`), **à calibrer** dans les options de l'intégration :
+  `base_mw` = 72 000 MW (nov.-janv.), 70 000 (févr.), 68 000 (mars) ; λ1 = 0,01 ; λ2 = 0,002 ; marge J-2 = 0,2 %.
+- Plafond du tunnel atteint ou stock épuisé → pas de rouge. Apurement : si les jours éligibles restants du mois ≤ minimum du tunnel − cumul, le jour est rouge d'office.
+- EcoWatt orange ou rouge sur un jour éligible → rouge.
+
+### 9.2 Hypothèses retenues sur les points ouverts (§8)
+
+| Point | Choix |
+|---|---|
+| §8.3 paramètres blanc | Valeurs historiques 46050 / 2160 / 4,00 / 0,015 / 0,026 |
+| §8.4 définition de la CN | Moyenne horaire 6h→6h (heure de Paris) de conso − éolien − PV |
+| §8.5 Stock_BR | Blancs restants + rouges restants |
+| §8.6 5 rouges consécutifs | Désactivé par défaut (option) |
+| §8.7 24 et 31 décembre | Exclus du rouge |
+| §8.8 PP sans rouge | Non modélisé (EcoWatt → rouge) |
+| §8.9 blanc les jours fériés/samedis | Autorisé |
+| §8.10 vidage du stock blanc | Non modélisé |
+| Passage d'année Tempo dans l'horizon | Non géré (stock non réinitialisé au 1er septembre) |
+
+### 9.3 Incertitude
+
+Probabilités issues d'une erreur relative gaussienne de prévision, σ = 2 % (J+1),
+2,8 % (J+2, §3.2), puis 3,5 / 4,5 / 5,5 / 6,5 % (J+3 à J+6, extrapolé) :
+`p = Φ((valeur − seuil) / (σ × valeur))`, avec p_blanc = (1 − p_rouge) × P(CN > seuil blanc).

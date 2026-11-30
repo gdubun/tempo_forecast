@@ -1,10 +1,23 @@
 # Tempo Forecast — intégration Home Assistant
 
-> 🚧 En construction : structure du dépôt en place, algorithme non implémenté.
+> ⚠️ Le seuil rouge est une heuristique (tables RTE non publiées) : à calibrer, voir [docs/algo.md §9](docs/algo.md).
 
 Prévision des couleurs **Tempo** (bleu / blanc / rouge) pour les jours J+1 à J+6,
-calculée à partir des données publiques RTE (consommation prévue, production
-renouvelable prévue) et des règles d'attribution Tempo.
+selon les règles en vigueur depuis le 1er novembre 2026 :
+
+- **rouge** : algorithme des jours PP (pointe de consommation résiduelle, tunnel mensuel, courbe guide, apurement, EcoWatt) ;
+- **blanc** : algorithme historique RTE sur la consommation nette journalière ;
+- **bleu** : le reste.
+
+Les stocks restants sont calculés à partir du calendrier Tempo officiel RTE.
+
+## Entités
+
+| Entité | Description |
+|---|---|
+| Prévision J+1 … J+6 | `bleu` / `blanc` / `rouge`. Attributs : probabilités, confiance, méthode (`official`, `ecowatt`, `apurement`, `threshold`, `sunday`, `no_data`), pointe et seuils |
+| Couleur du jour / de demain | Couleurs officielles RTE (demain : après publication) |
+| Jours rouges / blancs / bleus restants, jours rouges tirés | Stocks de l'année Tempo |
 
 ## Installation
 
@@ -16,21 +29,25 @@ renouvelable prévue) et des règles d'attribution Tempo.
 ### Manuelle
 Copier `custom_components/tempo_forecast` dans `<config>/custom_components/`.
 
-Un compte sur [data.rte-france.com](https://data.rte-france.com) est nécessaire
-(application abonnée aux API *Consumption* et *Generation Forecast*).
+Un compte sur [data.rte-france.com](https://data.rte-france.com) est nécessaire, avec une
+application abonnée aux API *Consumption*, *Generation Forecast*, *Tempo Like Supply Contract*
+et *EcoWatt*. Les seuils rouges se règlent dans les options de l'intégration.
 
 ## Structure
 
 | Fichier | Rôle |
 |---|---|
-| `api.py` | Client async API RTE (OAuth2) |
+| `api.py` | Client async API RTE (OAuth2) et parsing |
 | `calendar_rules.py` | Règles calendaires Tempo (Python pur) |
-| `forecast.py` | Algorithme de prévision (Python pur) |
+| `red_channel.py` / `white_channel.py` | Canaux rouge (PP) et blanc (Python pur) |
+| `aggregation.py` | Séries horaires → entrées journalières, stocks (Python pur) |
+| `forecast.py` | Simulation séquentielle J+1..J+6 (Python pur) |
+| `diagnostics.py` | Diagnostics HA (identifiants masqués) |
 | `coordinator.py` | Rafraîchissement périodique |
 | `sensor.py` | Entités J+1 … J+6 |
 | `config_flow.py` | Configuration UI |
 
-Algorithme : voir [docs/algorithme.md](docs/algorithme.md).
+Algorithme : voir [docs/algo.md](docs/algo.md).
 
 ## Développement
 
@@ -40,4 +57,7 @@ pip install -r requirements_test.txt
 pre-commit install
 ruff check . && ruff format --check .
 pytest
+
+# Prévision hors HA (contrôle / calibration)
+RTE_CLIENT_ID=... RTE_CLIENT_SECRET=... .venv/bin/python scripts/run_forecast.py
 ```

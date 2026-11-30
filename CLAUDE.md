@@ -3,13 +3,15 @@
 Intégration Home Assistant `tempo_forecast` : prévision des couleurs Tempo (RTE) J+1..J+6.
 
 ## Conventions
-- `forecast.py` et `calendar_rules.py` : Python pur, **aucun import `homeassistant`** (testables seuls).
+- `calendar_rules.py`, `red_channel.py`, `white_channel.py`, `aggregation.py`, `forecast.py` : Python pur, **aucun import `homeassistant`**.
 - `api.py` : seul module qui fait de l'I/O réseau (aiohttp, session fournie par HA).
 - Couleurs : `calendar_rules.TempoColor` (`bleu`/`blanc`/`rouge`).
 - Identifiants RTE : uniquement via la config entry (ou variables d'env pour le script legacy). Jamais en dur.
 - `docs/legacy/` : référence de l'ancien algorithme, ne pas modifier ni importer ; exclu de ruff/pre-commit.
-- Algorithme documenté dans `docs/algorithme.md` — le tenir à jour avec le code.
+- Algorithme documenté dans `docs/algo.md` (§9 = implémentation et hypothèses) — le tenir à jour avec le code.
+- Constantes non publiées par RTE (seuils rouges, λ, σ) : dans `const.py`, marquées « À CALIBRER ».
 
 ## Commandes
 - Lint : `ruff check . && ruff format --check .`
-- Tests : `pytest`
+- Tests : `.venv/bin/pytest`
+- Prévision réelle hors HA : `RTE_CLIENT_ID=… RTE_CLIENT_SECRET=… .venv/bin/python scripts/run_forecast.py`
