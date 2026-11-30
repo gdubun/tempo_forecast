@@ -1,3 +1,10 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="brand/dark_logo@2x.png">
+    <img src="brand/logo@2x.png" alt="Tempo Forecast" width="480">
+  </picture>
+</p>
+
 # Tempo Forecast — intégration Home Assistant
 
 > ⚠️ Le seuil rouge est une heuristique (tables RTE non publiées) : à calibrer, voir [docs/algo.md §9](docs/algo.md).
@@ -120,6 +127,16 @@ Rendu du bloc « Prévision » :
 | jeu. 03/12 | ⚪ | Blanc très probable (86 %) · données estimées |
 | … | | |
 | dim. 06/12 | 🔵 | Dimanche, toujours bleu |
+
+## Logo dans Home Assistant
+
+Home Assistant et HACS n'affichent pas de logo stocké dans l'intégration : ils le
+téléchargent depuis `brands.home-assistant.io`, alimenté par le dépôt
+[home-assistant/brands](https://github.com/home-assistant/brands). Le dossier
+[`brand/`](brand/) contient les fichiers au format attendu (`icon.png` 256×256,
+`icon@2x.png` 512×512, `logo.png` / `dark_logo.png` hauteur 160, variantes `@2x`) ; il
+suffit de copier les PNG dans `custom_integrations/tempo_forecast/` d'un fork de ce dépôt
+et d'ouvrir une pull request. Les SVG sont les sources (non acceptées par le dépôt brands).
 
 ## Structure
 

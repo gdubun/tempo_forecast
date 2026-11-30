@@ -7,6 +7,7 @@ Intégration Home Assistant `tempo_forecast` : prévision des couleurs Tempo (RT
 - `api.py` : seul module qui fait de l'I/O réseau (aiohttp, session fournie par HA).
 - Couleurs : `calendar_rules.TempoColor` (`bleu`/`blanc`/`rouge`).
 - Identifiants RTE : uniquement via la config entry (ou variables d'env pour le script legacy). Jamais en dur.
+- `brand/` : logo et icône (PNG au format home-assistant/brands + sources SVG). HA ne lit pas de logo local : il faut une PR sur home-assistant/brands.
 - `docs/legacy/` : référence de l'ancien algorithme, ne pas modifier ni importer ; exclu de ruff/pre-commit.
 - Algorithme documenté dans `docs/algo.md` (§9 = implémentation et hypothèses) — le tenir à jour avec le code.
 - Constantes non publiées par RTE (seuils rouges, λ, σ) : dans `const.py`, marquées « À CALIBRER ».
